@@ -9,7 +9,12 @@ import { formatDayKey, isValidDayKey } from '../lib/daily.js';
 import { HIDE_RARITY_UNTIL_DAY_END, SKIPPED_EMOJI } from '../config.js';
 import RarityBadge from '../components/RarityBadge.jsx';
 import Countdown from '../components/Countdown.jsx';
-import { Share, Chevron, Flame, Lock, Trophy } from '../components/Icons.jsx';
+import { Share, Flame, Lock, Trophy } from '../components/Icons.jsx';
+import CategoryIcon from '../components/art/CategoryIcon.jsx';
+import Chest from '../components/art/Chest.jsx';
+import Modal from '../components/Modal.jsx';
+import AdSlot from '../components/AdSlot.jsx';
+import { sfx } from '../lib/sfx.js';
 
 const STAGGER = 260;
 
@@ -24,6 +29,7 @@ export default function ResultsPage() {
   const [results, setResults] = useState(null);
   const [rank, setRank] = useState(null);
   const [reveal] = useState(Boolean(state?.reveal));
+  const [detail, setDetail] = useState(null);
 
   useEffect(() => {
     if (!submitted) return;
@@ -31,6 +37,7 @@ export default function ResultsPage() {
     computeResults(dayKey).then(async (r) => {
       if (!live) return;
       setResults(r);
+      if (state?.reveal) r.rows.forEach((row, i) => setTimeout(() => (row.skipped ? sfx.skip() : sfx.reveal(row.tier.id)), 400 + i * STAGGER));
       setRank(await getDailyRank(dayKey, r.total));
     });
     return () => { live = false; };
@@ -112,11 +119,23 @@ export default function ResultsPage() {
         </p>
       )}
 
-      <ol className="space-y-3">
-        {results.rows.map((row) => (
-          <ResultRow key={row.question.id} row={row} hidden={hidden} delay={reveal ? baseDelay + row.index * STAGGER : 0} animate={reveal} />
-        ))}
-      </ol>
+      <section>
+        <h2 className="display mb-3 text-3xl">Your loot</h2>
+        <ol className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {results.rows.map((row) => (
+            <LootCard key={row.question.id} row={row} hidden={hidden} delay={reveal ? baseDelay + row.index * STAGGER : 0} animate={reveal} onOpen={() => setDetail(row)} />
+          ))}
+          <li className="card flex flex-col items-center justify-center gap-1 p-4 text-center">
+            <p className="eyebrow">Total</p>
+            <p className="display text-5xl text-sun">{hidden ? '?' : results.total.toLocaleString()}</p>
+            <p className="text-xs text-haze">Tap a card to see how others answered</p>
+          </li>
+        </ol>
+      </section>
+
+      <AdSlot />
+
+      {detail && <BreakdownModal row={detail} onClose={() => setDetail(null)} />}
 
       <div className="card flex flex-col items-center gap-2 p-6 text-center">
         <p className="display text-3xl">Come back tomorrow</p>
@@ -149,56 +168,59 @@ function ShareGrid({ rows, delay }) {
   );
 }
 
-function ResultRow({ row, hidden, delay, animate }) {
-  const [open, setOpen] = useState(false);
-  const color = row.skipped ? 'var(--color-ink-600)' : hidden ? 'var(--color-bolt)' : row.tier.color;
-  const top = row.stats.breakdown.slice(0, 6);
-  const mineInTop = top.some((b) => b.id === row.answerId);
-  const shown = !row.skipped && !mineInTop && !hidden ? [...top.slice(0, 5), row.stats.breakdown.find((b) => b.id === row.answerId)] : top;
-  const others = row.stats.breakdown.length - shown.length;
-
+function LootCard({ row, hidden, delay, animate, onOpen }) {
+  const tier = row.tier;
+  const style = row.skipped || hidden ? undefined : { '--c': tier.color };
   return (
-    <li className={`card overflow-hidden ${animate ? 'animate-flip' : ''}`} style={animate ? { animationDelay: `${delay}ms` } : undefined}>
-      <div className="relative flex items-stretch">
-        <span aria-hidden className="w-1.5 shrink-0" style={{ background: color, boxShadow: `0 0 24px ${color}` }} />
-        <div className="flex min-w-0 flex-1 items-center gap-4 p-4 sm:p-5">
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm text-haze">
-              <span className="font-display font-bold italic text-mist">Q{row.index + 1}</span> · {row.question.prompt}
-            </p>
-            <p className={`mt-0.5 truncate font-display text-[28px] font-extrabold uppercase italic leading-tight ${row.skipped ? 'text-haze' : ''}`}>
-              {row.skipped ? 'Skipped' : row.name}
-            </p>
-            {!row.skipped && !hidden && (
-              <p className="mt-1 text-sm text-mist">
-                Named by <b className="text-white">{fmtPct(row.pct)}</b> of players
-                <span className="text-haze"> ({row.count.toLocaleString()} of {row.stats.total.toLocaleString()})</span>
-              </p>
-            )}
-          </div>
-          <div className="flex shrink-0 flex-col items-end gap-1.5">
-            {hidden ? <Lock className="text-haze" /> : row.skipped ? null : <RarityBadge tier={row.tier} />}
-            {!hidden && <p className="font-display text-3xl font-extrabold italic leading-none">+{row.points}</p>}
-          </div>
+    <li className={animate ? 'animate-open' : ''} style={animate ? { animationDelay: `${delay}ms` } : undefined}>
+      <button type="button" onClick={hidden ? undefined : onOpen} disabled={hidden}
+        className={`loot ${row.skipped || hidden ? 'loot-skipped' : ''} flex aspect-[3/4] w-full flex-col text-left transition-transform hover:-translate-y-1 disabled:hover:translate-y-0`} style={style}>
+        <div className="flex items-center justify-between px-3 pt-3">
+          <span className="font-display text-sm font-extrabold italic text-white/70">Q{row.index + 1}</span>
+          {!hidden && !row.skipped && <span className="font-display text-xl font-extrabold italic leading-none">+{row.points}</span>}
         </div>
-      </div>
-
-      {!hidden && (
-        <>
-          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
-            className="flex w-full items-center justify-between border-t border-white/[0.05] px-5 py-2.5 text-sm font-semibold text-mist transition-colors hover:bg-white/[0.03] hover:text-white">
-            How others answered
-            <Chevron width={16} height={16} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
-          </button>
-          {open && (
-            <div className="animate-rise space-y-2 border-t border-white/[0.05] bg-ink-850 px-5 py-4">
-              {shown.map((b) => <BreakdownBar key={b.id} b={b} mine={b.id === row.answerId} max={row.stats.breakdown[0].pct} />)}
-              {others > 0 && <p className="pt-1 text-xs text-haze">+ {others} other answers</p>}
-            </div>
+        <div className="grid flex-1 place-items-center">
+          {hidden ? <Chest state="locked" className="w-20" /> : row.skipped ? <Chest state="skipped" className="w-20 opacity-70" /> : (
+            <CategoryIcon category={row.question.category} className="h-16 w-16 text-white drop-shadow-[0_6px_10px_rgb(0_0_0/0.35)] sm:h-20 sm:w-20" />
           )}
-        </>
-      )}
+        </div>
+        <div className="bg-ink-950/55 px-3 pb-3 pt-2 backdrop-blur-sm">
+          <p className="truncate font-display text-xl font-extrabold uppercase italic leading-tight">{row.skipped ? 'Skipped' : row.name}</p>
+          <p className="flex items-center justify-between gap-2 text-xs">
+            {hidden ? <span className="inline-flex items-center gap-1 text-haze"><Lock width={12} height={12} />Revealed at reset</span>
+              : row.skipped ? <span className="text-haze">No answer</span>
+              : <><span className="font-display text-sm font-extrabold uppercase italic tracking-wide" style={{ color: tier.color }}>{tier.label}</span><span className="text-white/70">{fmtPct(row.pct)}</span></>}
+          </p>
+        </div>
+      </button>
     </li>
+  );
+}
+
+function BreakdownModal({ row, onClose }) {
+  const top = row.stats.breakdown.slice(0, 8);
+  const mine = row.answerId && row.stats.breakdown.find((b) => b.id === row.answerId);
+  const shown = mine && !top.some((b) => b.id === mine.id) ? [...top.slice(0, 7), mine] : top;
+  const others = row.stats.breakdown.length - shown.length;
+  return (
+    <Modal title={row.question.prompt} onClose={onClose}>
+      {!row.skipped && (
+        <div className="mb-5 flex items-center justify-between gap-3 rounded-xl bg-ink-850 p-4">
+          <div className="min-w-0">
+            <p className="eyebrow">Your answer</p>
+            <p className="truncate font-display text-2xl font-extrabold uppercase italic">{row.name}</p>
+            <p className="text-sm text-mist">Named by {fmtPct(row.pct)} ({row.count.toLocaleString()} of {row.stats.total.toLocaleString()})</p>
+          </div>
+          <div className="flex flex-col items-end gap-1"><RarityBadge tier={row.tier} /><span className="display text-3xl">+{row.points}</span></div>
+        </div>
+      )}
+      <p className="eyebrow mb-3">How others answered</p>
+      <div className="space-y-2">
+        {shown.map((b) => <BreakdownBar key={b.id} b={b} mine={b.id === row.answerId} max={row.stats.breakdown[0].pct} />)}
+      </div>
+      {others > 0 && <p className="mt-3 text-xs text-haze">+ {others} other answers</p>}
+      {COMMUNITY_IS_SIMULATED && <p className="mt-4 text-xs text-haze">Preview: these numbers are simulated until online play launches.</p>}
+    </Modal>
   );
 }
 

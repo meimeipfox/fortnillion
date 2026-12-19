@@ -38,3 +38,7 @@ export const SAMPLE_DATA = flag === 'true' ? true : flag === 'false' ? false : B
 
 // Allow ?day=YYYY-MM-DD in dev to test other days.
 export const ALLOW_DAY_OVERRIDE = Boolean(import.meta.env?.DEV);
+
+export const SITE_NAME = 'Fortnillion';
+// Public contact address for the privacy page (ad networks require one). Set VITE_CONTACT_EMAIL.
+export const CONTACT_EMAIL = import.meta.env?.VITE_CONTACT_EMAIL || '';

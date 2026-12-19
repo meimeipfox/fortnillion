@@ -19,6 +19,22 @@ Connected via Cloudflare's Git integration; deploy command `npx wrangler deploy`
 `wrangler.jsonc` runs `npm run build`, serves `dist/`, and falls back to `index.html`
 so deep links like `/leaderboard` work.
 
+## Ads (AdSense)
+
+Ads are off until these **Build variables** are set in Cloudflare (Settings → Build → Variables), then redeploy:
+
+| Variable | Value |
+|---|---|
+| `VITE_ADSENSE_CLIENT` | `ca-pub-…` from AdSense |
+| `VITE_ADSENSE_SLOT_INLINE` | id of a responsive display ad unit |
+| `VITE_ADSENSE_SLOT_RAIL` | optional: vertical unit for desktop side rails (≥1536px) |
+| `VITE_CONTACT_EMAIL` | public contact address shown on the privacy page |
+
+- `/ads.txt` is generated automatically from `VITE_ADSENSE_CLIENT`.
+- Slots: home (between sections), results (below loot), side rails on wide screens. **Never on the play screen next to the input** (accidental-click policy).
+- In AdSense → Privacy & messaging, enable the **European regulations** consent message (required for EEA/UK).
+- Privacy policy, terms, FAQ and the Epic Games disclaimer are at `/about`.
+
 ## Architecture
 
 ```
@@ -41,8 +57,10 @@ src/
     community.js       "how others answered" (simulated for now)
     leaderboard.js     daily/weekly/all-time (local + optional demo players)
     player.js          local profile / display name
-  pages/               Play, Results, Leaderboard, Stats
-  components/          header, modals, badges, icons
+  pages/               Home, Play, Results, Leaderboard, Stats, About (privacy/terms/FAQ)
+  components/          header, modals, badges, AdSlot
+  components/art/      original SVG artwork: island scene, category icons, chests
+  ads.js               ad network config (AdSense; swap here for Playwire etc.)
 supabase/schema.sql    planned backend schema (not applied)
 ```
 

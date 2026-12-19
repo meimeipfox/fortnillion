@@ -102,6 +102,58 @@
   }
 }
 
+/* ---------- illustration motion ---------- */
+@keyframes art-float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
+@keyframes art-glide { 0% { transform: translate(-30px,-10px) rotate(-3deg) } 50% { transform: translate(30px,14px) rotate(3deg) } 100% { transform: translate(-30px,-10px) rotate(-3deg) } }
+@keyframes art-drift { from { transform: translateX(-30px) } to { transform: translateX(30px) } }
+@keyframes art-twinkle { 0%,100% { opacity: .25 } 50% { opacity: 1 } }
+@keyframes art-storm { 0%,100% { transform: translateX(0) } 50% { transform: translateX(-24px) } }
+@keyframes art-bolt { 0%,86%,100% { opacity: 0 } 88%,92% { opacity: 1 } 90% { opacity: .3 } }
+@keyframes art-chest { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-3px) } }
+.art-float { animation: art-float 7s ease-in-out infinite; }
+.art-glide { animation: art-glide 11s ease-in-out infinite; transform-box: fill-box; }
+.art-drift { animation: art-drift 14s ease-in-out infinite alternate; }
+.art-drift-slow { animation: art-drift 22s ease-in-out infinite alternate; }
+.art-twinkle { animation: art-twinkle 2.6s ease-in-out infinite; }
+.art-storm { animation: art-storm 9s ease-in-out infinite; }
+.art-bolt { animation: art-bolt 5s linear infinite; }
+.art-bolt-2 { animation-delay: 2.3s; }
+.art-chest { animation: art-chest 2.4s ease-in-out infinite; }
+
+/* ---------- loot cards (rarity backdrop: glow + rays) ---------- */
+.loot {
+  --c: #a7b0c8;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 1rem;
+  background:
+    radial-gradient(120% 80% at 50% 30%, color-mix(in srgb, var(--c) 55%, transparent), transparent 62%),
+    linear-gradient(180deg, color-mix(in srgb, var(--c) 42%, #0a1030) 0%, #0a1030 92%);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 55%, transparent), 0 18px 36px -18px color-mix(in srgb, var(--c) 60%, #000);
+}
+.loot::before {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  z-index: -1;
+  background: repeating-conic-gradient(from 0deg at 50% 42%, rgb(255 255 255 / 0.09) 0deg 7deg, transparent 7deg 20deg);
+  animation: loot-spin 40s linear infinite;
+}
+@keyframes loot-spin { to { transform: rotate(360deg); } }
+.loot-skipped { --c: #2a3778; }
+.loot-skipped::before { display: none; }
+
+@keyframes chest-open {
+  0% { transform: scale(.6) rotate(-6deg); opacity: 0; filter: brightness(3); }
+  60% { transform: scale(1.06) rotate(1deg); opacity: 1; filter: brightness(1.4); }
+  100% { transform: scale(1) rotate(0); filter: brightness(1); }
+}
+.animate-open { animation: chest-open .6s cubic-bezier(.2,.9,.3,1.2) both; }
+
+/* chunky 3D tab */
+.panel-top { box-shadow: inset 0 2px 0 rgb(255 255 255 / .08); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

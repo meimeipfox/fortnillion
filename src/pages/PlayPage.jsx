@@ -7,7 +7,10 @@ import { formatDayKey } from '../lib/daily.js';
 import { loadGame, saveGame, submitGame } from '../services/game.js';
 import { CATEGORIES } from '../data/answers.js';
 import Countdown from '../components/Countdown.jsx';
-import { Arrow, Check, Skip, Lock, Flame } from '../components/Icons.jsx';
+import { Arrow, Check, Skip, Flame } from '../components/Icons.jsx';
+import CategoryIcon from '../components/art/CategoryIcon.jsx';
+import Chest from '../components/art/Chest.jsx';
+import { sfx } from '../lib/sfx.js';
 
 const isResolved = (e) => e?.status === 'accepted' || e?.status === 'skipped';
 
@@ -82,11 +85,13 @@ export default function PlayPage() {
     if (res.status !== 'accepted') {
       setFeedback({ type: 'error', text: res.message });
       setShake((s) => s + 1);
+      sfx.error();
       return;
     }
     const next = { ...entries, [q.id]: { status: 'accepted', answerId: res.answer.id, name: res.answer.name, identity: res.answer.identity, input } };
     update(next);
     setFeedback({ type: 'ok', text: res.answer.name });
+    sfx.accept();
     setLocking(true);
     advanceFrom(active, next);
   };
@@ -95,11 +100,13 @@ export default function PlayPage() {
     if (!q || locking) return;
     const next = { ...entries, [q.id]: { status: 'skipped' } };
     update(next);
+    sfx.skip();
     goTo(firstOpen(questions, next, active));
   };
 
   const onLockIn = async () => {
     setSubmitting(true);
+    sfx.open();
     await submitGame(today);
     refreshHistory();
     navigate('/results', { state: { reveal: true } });
@@ -115,13 +122,13 @@ export default function PlayPage() {
 
       {q && (locking || entries[q.id]?.status !== 'accepted') ? (
         <section key={q.id} className="card animate-rise relative overflow-hidden p-5 sm:p-8" aria-labelledby="prompt">
-          <div aria-hidden className="pointer-events-none absolute right-5 top-3 select-none font-display text-[120px] font-black italic leading-none text-white/[0.035] sm:right-8 sm:text-[160px]">
-            {active + 1}
+          <div aria-hidden className="pointer-events-none absolute -right-4 -top-4 h-40 w-40 rotate-12 text-white opacity-[0.05] grayscale sm:h-52 sm:w-52">
+            <CategoryIcon category={q.category} className="h-full w-full" />
           </div>
 
           <div className="flex items-center gap-2.5">
             <span className="display -skew-x-6 rounded-md bg-sun px-2 py-1 text-base text-ink-950">Q{active + 1}</span>
-            <span className="eyebrow">{CATEGORIES[q.category].label}</span>
+            <span className="eyebrow inline-flex items-center gap-1.5"><CategoryIcon category={q.category} className="h-4 w-4 text-bolt" />{CATEGORIES[q.category].label}</span>
             {entries[q.id]?.status === 'skipped' && <span className="chip bg-white/[0.06] text-haze">Skipped earlier</span>}
           </div>
 
@@ -190,7 +197,6 @@ export default function PlayPage() {
         </section>
       )}
 
-      <AnswerList questions={questions} entries={entries} active={active} onSelect={(i) => goTo(i)} />
     </div>
   );
 }
@@ -222,46 +228,24 @@ function Progress({ questions, entries, active, resolved, onSelect }) {
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <span className="eyebrow">Progress</span>
+        <span className="eyebrow">Your chests</span>
         <span className="font-display text-lg font-extrabold italic"><span className="text-sun">{resolved}</span><span className="text-haze"> / {questions.length}</span></span>
       </div>
-      <div className="grid grid-cols-7 gap-1.5" role="list" aria-label={`${resolved} of ${questions.length} answered`}>
+      <div className="grid grid-cols-7 gap-1.5 sm:gap-3" role="list" aria-label={`${resolved} of ${questions.length} answered`}>
         {questions.map((q, i) => {
           const st = entries[q.id]?.status;
-          const color = st === 'accepted' ? 'bg-sun' : st === 'skipped' ? 'bg-ink-600' : 'bg-ink-800';
+          const state = st === 'accepted' ? 'locked' : st === 'skipped' ? 'skipped' : 'empty';
           return (
-            <button key={q.id} type="button" role="listitem" onClick={() => onSelect(i)} aria-label={`Question ${i + 1}: ${st ?? 'open'}`}
-              disabled={st === 'accepted'}
-              className={`h-2.5 -skew-x-12 rounded-sm transition-all ${color} ${i === active ? 'ring-2 ring-bolt ring-offset-2 ring-offset-ink-950' : ''} ${st !== 'accepted' ? 'cursor-pointer hover:brightness-150' : ''}`} />
+            <button key={q.id} type="button" role="listitem" onClick={() => onSelect(i)} disabled={st === 'accepted'}
+              aria-label={`Question ${i + 1}: ${st === 'accepted' ? entries[q.id].name : st ?? 'open'}`}
+              title={st === 'accepted' ? entries[q.id].name : q.prompt}
+              className={`rounded-xl p-1 transition-transform ${i === active ? 'bg-bolt/15 ring-2 ring-bolt' : ''} ${st !== 'accepted' ? 'hover:-translate-y-0.5' : ''} ${st === 'accepted' ? 'animate-pop' : ''}`}>
+              <Chest state={state} className="mx-auto w-full max-w-14" />
+            </button>
           );
         })}
       </div>
     </div>
-  );
-}
-
-function AnswerList({ questions, entries, active, onSelect }) {
-  return (
-    <section aria-label="Your answers" className="card divide-y divide-white/[0.05]">
-      {questions.map((q, i) => {
-        const e = entries[q.id];
-        const clickable = e?.status !== 'accepted';
-        const Tag = clickable ? 'button' : 'div';
-        return (
-          <Tag key={q.id} type={clickable ? 'button' : undefined} onClick={clickable ? () => onSelect(i) : undefined}
-            className={`flex w-full items-center gap-3 px-4 py-3 text-left sm:px-5 ${clickable ? 'transition-colors hover:bg-white/[0.03]' : ''} ${i === active ? 'bg-white/[0.04]' : ''}`}>
-            <span className={`display grid h-7 w-7 shrink-0 place-items-center rounded-md text-sm ${e?.status === 'accepted' ? 'bg-sun text-ink-950' : 'bg-ink-800 text-mist'}`}>{i + 1}</span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm text-haze">{q.prompt}</span>
-              <span className={`block truncate font-semibold ${e?.status === 'accepted' ? 'text-white' : 'text-haze/70'}`}>
-                {e?.status === 'accepted' ? e.name : e?.status === 'skipped' ? 'Skipped. Tap to answer.' : i === active ? 'Answering…' : 'Not answered yet'}
-              </span>
-            </span>
-            {e?.status === 'accepted' && <Lock width={16} height={16} className="shrink-0 text-haze" />}
-          </Tag>
-        );
-      })}
-    </section>
   );
 }
 

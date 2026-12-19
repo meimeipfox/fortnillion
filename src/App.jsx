@@ -5,7 +5,10 @@ import Header from './components/Header.jsx';
 import Footer from './components/Footer.jsx';
 import HowToPlay from './components/HowToPlay.jsx';
 import ProfileModal from './components/ProfileModal.jsx';
+import HomePage from './pages/HomePage.jsx';
 import PlayPage from './pages/PlayPage.jsx';
+import AboutPage from './pages/AboutPage.jsx';
+import AdSlot from './components/AdSlot.jsx';
 import ResultsPage from './pages/ResultsPage.jsx';
 import LeaderboardPage from './pages/LeaderboardPage.jsx';
 import StatsPage from './pages/StatsPage.jsx';
@@ -14,8 +17,9 @@ import { storage } from './services/storage.js';
 function Shell() {
   const { modal, setModal } = useApp();
   const { pathname } = useLocation();
+  const showRails = pathname !== '/play';
 
-  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  useEffect(() => { if (!window.location.hash) window.scrollTo(0, 0); }, [pathname]);
   useEffect(() => {
     if (!storage.get('seenHelp')) { setModal('help'); storage.set('seenHelp', true); }
   }, [setModal]);
@@ -23,9 +27,18 @@ function Shell() {
   return (
     <div className="flex min-h-dvh flex-col">
       <Header />
+      {/* desktop side rails: ads live outside the game column, never beside game controls */}
+      {showRails && (
+        <>
+          <div className="pointer-events-auto fixed left-[max(1rem,calc(50%-48rem))] top-24 hidden w-[160px] 2xl:block"><AdSlot variant="rail" /></div>
+          <div className="pointer-events-auto fixed right-[max(1rem,calc(50%-48rem))] top-24 hidden w-[160px] 2xl:block"><AdSlot variant="rail" /></div>
+        </>
+      )}
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 pt-4 sm:px-6 sm:pt-8">
         <Routes>
-          <Route path="/" element={<PlayPage />} />
+          <Route path="/" element={<HomePage />} />
+          <Route path="/play" element={<PlayPage />} />
+          <Route path="/about" element={<AboutPage />} />
           <Route path="/results" element={<ResultsPage />} />
           <Route path="/results/:dayKey" element={<ResultsPage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />

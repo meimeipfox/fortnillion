@@ -18,3 +18,6 @@ export const Trophy = (p) => (<svg {...base} {...p}><path d="M8 4h8v5a4 4 0 0 1-
 export const Chart = (p) => (<svg {...base} {...p}><path d="M4 20V10M10 20V4M16 20v-7M21 20H3" /></svg>);
 export const Play = (p) => (<svg {...base} {...p} fill="currentColor" stroke="none"><path d="M7 4.5v15l12.5-7.5z" /></svg>);
 export const Lock = (p) => (<svg {...base} {...p}><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>);
+export const Sound = (p) => (<svg {...base} {...p}><path d="M4 9.5h4l5-4.5v14l-5-4.5H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /></svg>);
+export const Muted = (p) => (<svg {...base} {...p}><path d="M4 9.5h4l5-4.5v14l-5-4.5H4zM17 9.5l5 5M22 9.5l-5 5" /></svg>);
+export const Home = (p) => (<svg {...base} {...p}><path d="M4 11 12 4l8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z" /></svg>);
