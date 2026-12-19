@@ -9,13 +9,12 @@ import { formatDayKey, isValidDayKey } from '../lib/daily.js';
 import { HIDE_RARITY_UNTIL_DAY_END, SKIPPED_EMOJI, RARITY_TIERS } from '../config.js';
 import RarityBadge from '../components/RarityBadge.jsx';
 import Countdown from '../components/Countdown.jsx';
-import { Share, Flame, Lock, Trophy } from '../components/Icons.jsx';
-import CharacterArt from '../components/CharacterArt.jsx';
-import Chest from '../components/art/Chest.jsx';
+import { Share, Flame, Trophy } from '../components/Icons.jsx';
 import Modal from '../components/Modal.jsx';
 import AdSlot from '../components/AdSlot.jsx';
 import { sfx } from '../lib/sfx.js';
-import Strata from '../components/art/Strata.jsx';
+import { depthToY } from '../components/art/Strata.jsx';
+import World, { SKY_VH, BAND_VH } from '../components/world/World.jsx';
 import { stratumAt } from '../data/strata.js';
 
 const STAGGER = 260;
@@ -52,13 +51,13 @@ export default function ResultsPage() {
   if (!submitted) {
     if (isToday) return <Navigate to="/" replace />;
     return (
-      <div className="card p-10 text-center">
-        <p className="display text-4xl">No game on {formatDayKey(dayKey, { month: 'long', day: 'numeric' })}</p>
-        <Link to="/" className="btn btn-primary mt-6">Play today's challenge</Link>
+      <div className="relative min-h-dvh pt-[30vh] text-center"><World camera={0} dim />
+        <p className="display on-scene text-4xl text-white">No game on {formatDayKey(dayKey, { month: 'long', day: 'numeric' })}</p>
+        <Link to="/" className="btn btn-primary mt-6">Play today's drop</Link>
       </div>
     );
   }
-  if (!results) return <div className="py-24 text-center text-haze">Loading results…</div>;
+  if (!results) return <div className="relative min-h-dvh"><World camera={SKY_VH - 40} dim /><p className="on-scene pt-[40vh] text-center font-display text-2xl font-extrabold uppercase italic text-white">Landing…</p></div>;
 
   const hidden = HIDE_RARITY_UNTIL_DAY_END && isToday;
   const baseDelay = reveal ? 400 : 0;
@@ -80,95 +79,95 @@ export default function ResultsPage() {
     }
   };
 
-  const stops = results.rows.reduce((a, row) => [...a, (a.at(-1) ?? 0) + row.points], []);
-  const reached = depth != null ? stratumAt(depth) : null;
+  const reached = stratumAt(depth ?? 0);
+  const camera = SKY_VH - 30 + depthToY(depth ?? 0, BAND_VH);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[300px_1fr] lg:items-start">
+    <div className="relative min-h-dvh px-4 pb-24 pt-20 sm:px-8 sm:pt-24">
+      <World camera={hidden ? SKY_VH - 40 : camera} duration={reveal ? STAGGER * 3 : 0} dim />
+
+      {/* depth marker: fixed line across the left of the scene */}
       {!hidden && (
-        <aside className="lg:sticky lg:top-20" aria-label="Your descent">
-          <div className="mb-3 flex items-end justify-between lg:block">
-            <div>
-              <p className="eyebrow text-bolt">Your descent</p>
-              <p className="display mt-1 text-3xl">{reached ? <>{reached.chapter}<span className="text-sun">.</span></> : '…'}</p>
-              <p className="text-sm text-mist">{reached ? `${reached.name} · ${(depth ?? 0).toLocaleString()}m deep` : ''}</p>
-            </div>
+        <div aria-hidden className="pointer-events-none fixed left-0 top-[30vh] z-0 hidden w-[42%] lg:block">
+          <div className="h-0.5 bg-sun shadow-[0_0_14px_#ffd34e]" />
+          <div className="absolute -top-4 right-0 flex items-center gap-2 bg-sun px-3 py-1 font-display text-lg font-extrabold italic text-ink-950" style={{ clipPath: 'polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)' }}>
+            ▼ {(depth ?? 0).toLocaleString()}m
           </div>
-          <Strata depth={depth} stops={stops} bandH={88} className="lg:hidden" />
-          <Strata depth={depth} stops={stops} bandH={96} className="hidden lg:block" />
-        </aside>
+          <p className="on-scene absolute left-6 top-3 font-display text-sm font-extrabold uppercase tracking-[0.2em] text-white/85">{reached.chapter} · {reached.name}</p>
+        </div>
       )}
-    <div className={`space-y-5 ${hidden ? 'lg:col-span-2' : ''}`}>
-      {/* Hero */}
-      <section className="card relative overflow-hidden">
-        <div aria-hidden className="absolute inset-x-0 top-0 h-1 bg-sun" />
-        <div className="px-5 pb-6 pt-8 text-center sm:px-8 sm:pt-10">
-          <p className="eyebrow text-bolt">Drop #{String(results.number).padStart(3, '0')} · {formatDayKey(dayKey, { month: 'short', day: 'numeric' })}</p>
+
+      <div className="relative ml-auto max-w-xl space-y-7 lg:mr-[4%]">
+        <header className="on-scene text-white">
+          <p className="font-display text-sm font-extrabold uppercase tracking-[0.2em] text-sun">Drop #{String(results.number).padStart(3, '0')} · {formatDayKey(dayKey, { month: 'short', day: 'numeric' })}</p>
           {hidden ? (
             <>
-              <p className="display mt-4 text-6xl">Locked in</p>
-              <p className="mx-auto mt-3 max-w-sm text-mist">Rarity and points are revealed when today's challenge ends.</p>
-              <p className="display mt-4 text-4xl text-sun"><Countdown /></p>
+              <h1 className="display mt-2 text-6xl">Landed</h1>
+              <p className="mt-2 text-lg font-semibold text-white/90">Your depth is revealed when today's drop ends, in <Countdown />.</p>
             </>
           ) : (
             <>
-              <p className="display mt-3 text-[80px] leading-none text-sun sm:text-[104px]">
-                <CountUp value={results.total} delay={reveal ? baseDelay + STAGGER * 7 : 0} />
-              </p>
-              <p className="mt-1 text-mist">points <span className="text-haze">/ {maxScore(7).toLocaleString()} max</span></p>
+              <h1 className="display mt-1 text-[96px] leading-[0.85] sm:text-[128px]">
+                <CountUp value={results.total} delay={reveal ? baseDelay + STAGGER * 7 : 0} /><span className="text-sun">m</span>
+              </h1>
+              <p className="mt-2 font-display text-2xl font-extrabold uppercase italic">{reached.chapter} <span className="text-white/60">·</span> <span className="text-sun">{reached.name}</span></p>
               <ShareGrid rows={results.rows} delay={reveal ? baseDelay : 0} />
               <RarityBreakdown rows={results.rows} />
             </>
           )}
+          <p className="mt-5 text-sm font-bold text-white/90">
+            {rank && !hidden ? <>Rank #{rank.rank.toLocaleString()} of {rank.players.toLocaleString()}</> : 'Global rank coming soon'}
+            <span className="mx-2 text-white/40">/</span><span className="inline-flex items-center gap-1"><Flame width={13} height={13} className="text-sun" />{stats.current}-day streak</span>
+            <span className="mx-2 text-white/40">/</span>Next drop <Countdown />
+          </p>
+        </header>
+
+        <div className="flex gap-2">
+          <button type="button" onClick={share} className="btn btn-primary h-14 flex-1 text-xl"><Share />Share</button>
+          <Link to="/leaderboard" className="btn btn-ghost h-14 flex-1 bg-ink-950/60 text-white"><Trophy />Ranks</Link>
         </div>
 
-        <div className="grid grid-cols-2 divide-x divide-white/[0.06] border-t border-white/[0.06] bg-ink-850 sm:grid-cols-3">
-          <Stat label="Global rank">
-            {rank && !hidden ? (
-              <span>#{rank.rank.toLocaleString()}<span className="ml-1 text-sm font-semibold not-italic text-haze">{rank.topPct <= 50 ? `top ${rank.topPct < 1 ? rank.topPct.toFixed(1) : Math.round(rank.topPct)}%` : `of ${rank.players.toLocaleString()}`}</span></span>
-            ) : <span className="text-base not-italic text-haze">{hidden ? 'At reset' : 'Coming soon'}</span>}
-          </Stat>
-          <Stat label="Streak"><span className="inline-flex items-center gap-1.5"><Flame width={20} height={20} className="text-sun" />{stats.current}</span></Stat>
-          <Stat label="Next challenge" className="col-span-2 border-t border-white/[0.06] sm:col-span-1 sm:border-t-0"><Countdown /></Stat>
-        </div>
+        {!hidden && (
+          <section aria-labelledby="answers">
+            <h2 id="answers" className="on-scene mb-2 font-display text-sm font-extrabold uppercase tracking-[0.2em] text-white/85">Your answers <span className="normal-case tracking-normal text-white/60">· tap for details</span></h2>
+            <ol className="divide-y divide-white/[0.07] overflow-hidden rounded-2xl bg-ink-950/70 ring-1 ring-white/10 backdrop-blur-sm">
+              {results.rows.map((row) => (
+                <AnswerLine key={row.question.id} row={row} animate={reveal} delay={baseDelay + row.index * STAGGER} onOpen={() => setDetail(row)} />
+              ))}
+            </ol>
+            <p className="on-scene mt-3 text-xs text-white/70">
+              {isToday ? 'Live estimate, final at 00:00 UTC. ' : 'Final results. '}
+              {COMMUNITY_IS_SIMULATED && 'Preview: other players are simulated until online play launches.'}
+            </p>
+          </section>
+        )}
 
-        <div className="flex flex-col gap-2 p-4 sm:flex-row sm:p-5">
-          <button type="button" onClick={share} className="btn btn-primary h-14 flex-1 text-xl"><Share />Share results</button>
-          <Link to="/leaderboard" className="btn btn-ghost h-14 flex-1"><Trophy />Leaderboard</Link>
-        </div>
-      </section>
+        <AdSlot />
 
-      {!hidden && (
-        <p className="px-1 text-xs leading-relaxed text-haze">
-          {isToday ? 'Live estimate. Rarity is final at 00:00 UTC, once everyone has played. ' : 'Final results. '}
-          {COMMUNITY_IS_SIMULATED && <span className="text-mist">Preview: other players' answers are simulated until online play launches.</span>}
-        </p>
-      )}
-
-      <section>
-        <div className="mb-3 flex items-end justify-between"><h2 className="display text-3xl">Your answers</h2><span className="text-sm text-haze">Tap a card for details</span></div>
-        <ol className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-4">
-          {results.rows.map((row) => (
-            <LootCard key={row.question.id} row={row} hidden={hidden} delay={reveal ? baseDelay + row.index * STAGGER : 0} animate={reveal} onOpen={() => setDetail(row)} />
-          ))}
-          <li className="card flex flex-col items-center justify-center gap-1 p-4 text-center">
-            <p className="eyebrow">Total</p>
-            <p className="display text-5xl text-sun">{hidden ? '?' : results.total.toLocaleString()}</p>
-            <p className="text-xs text-haze">out of {maxScore(7).toLocaleString()}</p>
-          </li>
-        </ol>
-      </section>
-
-      <AdSlot />
-
-      {detail && <BreakdownModal row={detail} onClose={() => setDetail(null)} />}
-
-      <div className="card flex flex-col items-center gap-2 p-6 text-center">
-        <p className="display text-3xl">Play again tomorrow</p>
-        <p className="text-mist">New prompts in <Countdown className="font-semibold text-white" />. Keep your streak alive.</p>
+        {detail && <BreakdownModal row={detail} onClose={() => setDetail(null)} />}
       </div>
     </div>
-    </div>
+  );
+}
+
+function AnswerLine({ row, animate, delay, onOpen }) {
+  const color = row.skipped ? 'var(--color-ink-600)' : row.tier.color;
+  return (
+    <li className={animate ? 'animate-rise' : ''} style={animate ? { animationDelay: `${delay}ms` } : undefined}>
+      <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-white/[0.05]">
+        <span aria-hidden className="h-9 w-1 shrink-0 rounded-full" style={{ background: color }} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-xs text-haze">{String(row.index + 1).padStart(2, '0')} · {row.question.prompt}</span>
+          <span className={`block truncate font-display text-xl font-extrabold uppercase italic leading-tight ${row.skipped ? 'text-haze' : 'text-white'}`}>{row.skipped ? 'Skipped' : row.name}</span>
+        </span>
+        {!row.skipped && (
+          <span className="shrink-0 text-right">
+            <span className="block font-display text-xs font-extrabold uppercase italic tracking-wide" style={{ color }}>{row.tier.label} · {fmtPct(row.pct)}</span>
+            <span className="block font-display text-xl font-extrabold italic leading-tight text-white">+{row.points}m</span>
+          </span>
+        )}
+      </button>
+    </li>
   );
 }
 
@@ -185,9 +184,9 @@ function RarityBreakdown({ rows }) {
   const counts = RARITY_TIERS.map((t) => ({ t, n: rows.filter((r) => !r.skipped && r.tier.id === t.id).length })).filter((x) => x.n);
   const skipped = rows.filter((r) => r.skipped).length;
   return (
-    <ul className="mt-4 flex flex-wrap justify-center gap-1.5" aria-label="Rarity breakdown">
+    <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Rarity breakdown">
       {counts.map(({ t, n }) => (
-        <li key={t.id} className="chip bg-ink-950/60 ring-1 ring-white/[0.06]">
+        <li key={t.id} className="chip bg-ink-950/70 ring-1 ring-white/10">
           <span className="h-2 w-2 rotate-45 rounded-[1px]" style={{ background: t.color }} />
           <span className="font-display text-sm font-extrabold uppercase italic" style={{ color: t.color }}>{t.label}</span>
           <span className="text-mist">×{n}</span>
@@ -200,7 +199,7 @@ function RarityBreakdown({ rows }) {
 
 function ShareGrid({ rows, delay }) {
   return (
-    <div className="mt-6 flex justify-center gap-1.5" aria-label="Rarity grid">
+    <div className="mt-5 flex gap-1.5" aria-label="Rarity grid">
       {rows.map((r) => (
         <span key={r.question.id} title={r.skipped ? 'Skipped' : r.tier.label}
           className="animate-pop h-8 w-8 -skew-x-6 rounded-md sm:h-10 sm:w-10"
@@ -209,35 +208,6 @@ function ShareGrid({ rows, delay }) {
         </span>
       ))}
     </div>
-  );
-}
-
-function LootCard({ row, hidden, delay, animate, onOpen }) {
-  const tier = row.tier;
-  const style = row.skipped || hidden ? undefined : { '--c': tier.color };
-  return (
-    <li className={animate ? 'animate-open' : ''} style={animate ? { animationDelay: `${delay}ms` } : undefined}>
-      <button type="button" onClick={hidden ? undefined : onOpen} disabled={hidden}
-        className={`loot ${row.skipped || hidden ? 'loot-skipped' : ''} flex aspect-[3/4] w-full flex-col text-left transition-transform hover:-translate-y-1 disabled:hover:translate-y-0`} style={style}>
-        <div className="relative z-10 flex items-center justify-between px-3 pt-3">
-          <span className="font-display text-sm font-extrabold italic text-white/70">Q{row.index + 1}</span>
-          {!hidden && !row.skipped && <span className="font-display text-xl font-extrabold italic leading-none">+{row.points}</span>}
-        </div>
-        <div className="relative flex-1">
-          {hidden ? <div className="grid h-full place-items-center"><Chest state="locked" className="w-20" /></div>
-            : row.skipped ? <div className="grid h-full place-items-center"><Chest state="skipped" className="w-20 opacity-70" /></div>
-            : <CharacterArt answerId={row.answerId} name={row.name} category={row.question.category} rarity={tier} size="fill" className="!absolute inset-0 !rounded-none !shadow-none" />}
-        </div>
-        <div className="relative z-10 bg-ink-950/80 px-3 pb-3 pt-2">
-          <p className="truncate font-display text-xl font-extrabold uppercase italic leading-tight">{row.skipped ? 'Skipped' : row.name}</p>
-          <p className="flex items-center justify-between gap-2 text-xs">
-            {hidden ? <span className="inline-flex items-center gap-1 text-haze"><Lock width={12} height={12} />Revealed at reset</span>
-              : row.skipped ? <span className="text-haze">No answer</span>
-              : <><span className="font-display text-sm font-extrabold uppercase italic tracking-wide" style={{ color: tier.color }}>{tier.label}</span><span className="text-white/70">{fmtPct(row.pct)}</span></>}
-          </p>
-        </div>
-      </button>
-    </li>
   );
 }
 
@@ -255,7 +225,7 @@ function BreakdownModal({ row, onClose }) {
             <p className="truncate font-display text-2xl font-extrabold uppercase italic">{row.name}</p>
             <p className="text-sm text-mist">Named by {fmtPct(row.pct)} ({row.count.toLocaleString()} of {row.stats.total.toLocaleString()})</p>
           </div>
-          <div className="flex flex-col items-end gap-1"><RarityBadge tier={row.tier} /><span className="display text-3xl">+{row.points}</span></div>
+          <div className="flex flex-col items-end gap-1"><RarityBadge tier={row.tier} /><span className="display text-3xl">+{row.points}m</span></div>
         </div>
       )}
       <p className="eyebrow mb-3">How others answered</p>

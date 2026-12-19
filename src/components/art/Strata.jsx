@@ -1,7 +1,7 @@
 import { STRATA, stratumAt, MAX_DEPTH } from '../../data/strata.js';
 
 /** Original, generic scenery for each stratum (viewBox 400×160). */
-const SCENES = {
+export const SCENES = {
   fields: (s) => (
     <>
       <circle cx="320" cy="40" r="18" fill="#fff6c8" opacity="0.9" />

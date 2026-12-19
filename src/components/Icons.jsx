@@ -21,3 +21,4 @@ export const Lock = (p) => (<svg {...base} {...p}><rect x="5" y="11" width="14" 
 export const Sound = (p) => (<svg {...base} {...p}><path d="M4 9.5h4l5-4.5v14l-5-4.5H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /></svg>);
 export const Muted = (p) => (<svg {...base} {...p}><path d="M4 9.5h4l5-4.5v14l-5-4.5H4zM17 9.5l5 5M22 9.5l-5 5" /></svg>);
 export const Home = (p) => (<svg {...base} {...p}><path d="M4 11 12 4l8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z" /></svg>);
+export const Menu = (p) => (<svg {...base} {...p}><path d="M4 7h16M4 12h16M4 17h16" /></svg>);

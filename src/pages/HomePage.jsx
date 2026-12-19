@@ -1,187 +1,100 @@
 import { Link } from 'react-router-dom';
 import { useApp } from '../AppContext.jsx';
 import { getDailyChallenge } from '../lib/challenge.js';
-import { formatDayKey } from '../lib/daily.js';
 import { RARITY_TIERS } from '../config.js';
+import { STRATA } from '../data/strata.js';
 import { metaFor } from '../data/categoryMeta.js';
-import CharacterArt from '../components/CharacterArt.jsx';
+import World, { SKY_VH, BAND_VH } from '../components/world/World.jsx';
 import CategoryIcon from '../components/art/CategoryIcon.jsx';
 import Countdown from '../components/Countdown.jsx';
 import AdSlot from '../components/AdSlot.jsx';
 import { Arrow, Flame } from '../components/Icons.jsx';
-import { STRATA } from '../data/strata.js';
 
 export default function HomePage() {
-  const { today, history, stats } = useApp();
+  const { today, history, stats, setModal } = useApp();
   const challenge = getDailyChallenge(today);
   const played = history[today]?.completed;
-  const score = history[today]?.score;
 
   return (
-    <div className="space-y-8 sm:space-y-10">
-      <DropHeader number={challenge.number} today={today} played={played} score={score} streak={stats.current} />
+    <div className="relative">
+      <World mode="scroll" glider />
 
-      <section aria-labelledby="pool">
-        <div className="mb-4 flex items-end justify-between gap-4">
-          <div>
-            <p className="eyebrow text-bolt">Today's categories</p>
-            <h2 id="pool" className="display mt-1 text-3xl sm:text-4xl">The loot pool</h2>
-          </div>
-          <p className="hidden text-sm text-haze sm:block">Prompts unlock when you drop in</p>
+      {/* Screen 1: the sky. Title on the left, today's drop on the right */}
+      <section className="relative mx-auto flex max-w-6xl flex-col justify-center gap-10 px-5 pb-[18vh] pt-24 md:flex-row md:items-center md:justify-between md:px-10" style={{ minHeight: `${SKY_VH}vh` }}>
+        <div className="on-scene text-white">
+          <p className="font-display text-lg font-extrabold uppercase italic tracking-[0.2em] text-sun">Drop #{String(challenge.number).padStart(3, '0')}</p>
+          <h1 className="display mt-1 text-[17vw] leading-[0.82] sm:text-[112px]">Fort<br className="sm:hidden" />nillion</h1>
+          <p className="mt-4 max-w-sm text-lg font-semibold">Name 7 Fortnite things. Every point drops you a metre deeper. Rare answers fall furthest.</p>
         </div>
-        <CategoryGrid questions={challenge.questions} played={played} />
+
+        <div className="w-full max-w-sm md:mt-24">
+          <p className="on-scene mb-3 flex items-center gap-4 text-sm font-bold text-white">
+            <span className="inline-flex items-center gap-1.5"><Flame width={15} height={15} className="text-sun" />{stats.current}-day streak</span>
+            <span>Next drop <Countdown /></span>
+          </p>
+          <Link to={played ? '/results' : '/play'} className="btn btn-primary h-[72px] w-full text-3xl">
+            {played ? 'See your depth' : 'Drop in'} <Arrow width={26} height={26} />
+          </Link>
+          <ul className="mt-5 grid grid-cols-2 gap-x-4 gap-y-1.5" aria-label="Today's categories">
+            {challenge.questions.map((q, i) => (
+              <li key={q.id} className="on-scene flex items-center gap-2 text-sm font-bold text-white">
+                <span className="w-5 font-display italic text-white/60">{i + 1}</span>
+                <CategoryIcon category={q.category} className="h-4 w-4" style={{ color: metaFor(q.category).accent }} />
+                {metaFor(q.category).title}
+              </li>
+            ))}
+          </ul>
+          <button type="button" onClick={() => setModal('help')} className="on-scene mt-5 text-sm font-bold text-white underline underline-offset-4">How to play</button>
+        </div>
       </section>
 
-      <Descent />
-
-      <RarityStrip />
-
-      <AdSlot />
+      {/* Scrolling down falls through the layers */}
+      {STRATA.map((s, i) => (
+        <section key={s.id} className="relative flex items-center px-6" style={{ height: `${BAND_VH}vh` }}>
+          <div className="mx-auto w-full max-w-4xl">
+            <LayerCopy s={s} i={i} />
+          </div>
+        </section>
+      ))}
     </div>
   );
 }
 
-function DropHeader({ number, today, played, score, streak }) {
-  return (
-    <section className="card relative overflow-hidden">
-      <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-sun" />
-      <div className="grid gap-6 p-5 sm:p-7 md:grid-cols-[1fr_auto] md:items-center">
-        <div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <span className="display -skew-x-6 rounded bg-sun px-2 py-0.5 text-base text-ink-950">Drop #{String(number).padStart(3, '0')}</span>
-            <span className="font-semibold text-mist">{formatDayKey(today)}</span>
-          </div>
-          <h1 className="display mt-3 text-[44px] sm:text-6xl">The Daily Drop</h1>
-          <p className="mt-2 max-w-lg text-mist">7 challenges. Thousands of possible answers. Only the rarest survive.</p>
+function LayerCopy({ s, i }) {
+  const right = i % 2 === 1;
+  const wrap = `on-scene max-w-md text-white ${right ? 'ml-auto text-right' : ''}`;
+  const head = (t) => <h2 className="display text-5xl sm:text-6xl">{t}</h2>;
+  const meta = <p className="mb-2 font-display text-sm font-extrabold uppercase tracking-[0.25em] text-white/80">{s.chapter} · {s.infinite ? `${s.from}m and beyond` : `from ${s.from}m`}</p>;
+
+  switch (i) {
+    case 0:
+      return <div className={wrap}>{meta}{head('Score is depth')}<p className="mt-3 text-lg font-medium">Lock in your answers and watch yourself fall. Common answers barely scratch the surface.</p></div>;
+    case 1:
+      return (
+        <div className={wrap}>{meta}{head('Rarer falls further')}
+          <ul className="mt-4 space-y-1.5 font-display text-xl font-extrabold uppercase italic">
+            {[...RARITY_TIERS].reverse().map((t) => (
+              <li key={t.id} className={`flex items-center gap-3 ${right ? 'justify-end' : ''}`}><span style={{ color: t.color }}>{t.label}</span><span>+{t.points}m</span></li>
+            ))}
+          </ul>
         </div>
-
-        <div className="flex flex-col gap-4 md:items-end">
-          <div className="grid grid-cols-2 gap-2 md:w-72">
-            <Mini label="Streak" value={<span className="inline-flex items-center gap-1.5"><Flame width={16} height={16} className={streak ? 'text-sun' : 'text-haze'} />{streak}</span>} />
-            <Mini label="Next drop" value={<Countdown />} />
-          </div>
-          {played ? (
-            <Link to="/results" className="btn btn-blue h-14 w-full text-xl md:w-72">Score {score?.toLocaleString()} · View <Arrow /></Link>
-          ) : (
-            <Link to="/play" className="btn btn-primary h-14 w-full text-xl md:w-72">Play today <Arrow /></Link>
-          )}
+      );
+    case 2:
+      return <div className={wrap}>{meta}{head('One drop a day')}<p className="mt-3 text-lg font-medium">Everyone gets the same prompts, refreshed at 00:00 UTC. Play daily to grow your streak.</p></div>;
+    case 3:
+      return <div className="mx-auto max-w-2xl"><AdSlot /></div>;
+    case 6:
+      return (
+        <div className="on-scene text-center text-white">
+          {meta}{head('Reach the Infinite')}
+          <p className="mx-auto mt-3 max-w-md text-lg font-medium">Only a near-perfect run falls this far.</p>
+          <Link to="/play" className="btn btn-primary mt-8 h-16 px-12 text-2xl">Drop in <Arrow /></Link>
+          <p className="mt-10 text-xs text-white/50">Fan-made · not affiliated with Epic Games · <Link to="/about" className="underline">About &amp; privacy</Link></p>
         </div>
-      </div>
-    </section>
-  );
-}
-
-function Mini({ label, value }) {
-  return (
-    <div className="rounded-xl bg-ink-950/60 px-3 py-2.5 ring-1 ring-white/[0.06]">
-      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-haze">{label}</p>
-      <p className="mt-0.5 font-display text-2xl font-extrabold italic tabular-nums leading-none">{value}</p>
-    </div>
-  );
-}
-
-/**
- * Collectible-style grid. Card 1 is the featured card (2×2 on desktop),
- * the rest alternate between portrait and wide compositions.
- */
-function CategoryGrid({ questions, played }) {
-  return (
-    <ol className="grid auto-rows-[170px] grid-cols-2 gap-3 sm:auto-rows-[180px] lg:grid-cols-4">
-      {questions.map((q, i) => {
-        const layout = i === 0 ? 'featured' : i === 3 || i === 6 ? 'wide' : 'tall';
-        const span = layout === 'featured' ? 'col-span-2 row-span-2' : layout === 'wide' ? 'col-span-2' : 'row-span-1';
-        return (
-          <li key={q.id} className={span}>
-            <CategoryCard q={q} index={i} layout={layout} played={played} />
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-function CategoryCard({ q, index, layout, played }) {
-  const meta = metaFor(q.category);
-  const title = shortPrompt(q.prompt);
-  const featured = layout === 'featured';
-  const wide = layout === 'wide';
-  return (
-    <Link to={played ? '/results' : '/play'} className="lift group relative flex h-full overflow-hidden rounded-2xl border border-white/[0.06] bg-ink-900">
-      <CharacterArt
-        answerId={meta.featured}
-        category={q.category}
-        size="fill"
-        align={wide ? 'center' : 'top'}
-        className={`!absolute ${wide ? 'inset-y-0 right-0 !w-1/2' : 'inset-0'}`}
-      />
-      <span aria-hidden className={`absolute inset-0 ${wide ? 'bg-gradient-to-r from-ink-900 from-45% to-transparent' : 'bg-gradient-to-t from-ink-950 via-ink-950/30 to-transparent'}`} />
-
-      <div className={`relative z-10 flex w-full flex-col justify-between p-4 ${featured ? 'sm:p-6' : ''}`}>
-        <div className="flex items-center justify-between">
-          <span className="font-display text-sm font-extrabold italic text-white/60">{String(index + 1).padStart(2, '0')}</span>
-          <span className="grid h-7 w-7 place-items-center rounded-lg bg-ink-950/70 ring-1 ring-white/10">
-            <CategoryIcon category={q.category} className="h-4 w-4" style={{ color: meta.accent }} />
-          </span>
-        </div>
-        <div className={wide ? 'max-w-[55%]' : ''}>
-          {meta.title.toLowerCase() !== title.toLowerCase() && <p className="text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: meta.accent }}>{meta.title}</p>}
-          <h3 className={`display mt-1 ${featured ? 'text-4xl sm:text-5xl' : 'text-2xl'}`}>{title}</h3>
-          {featured && <p className="mt-2 max-w-xs text-sm text-mist">{q.hint}</p>}
-        </div>
-      </div>
-      <span aria-hidden className="absolute inset-x-0 bottom-0 z-10 h-1 origin-left scale-x-0 transition-transform duration-300 group-hover:scale-x-100" style={{ background: meta.accent }} />
-    </Link>
-  );
-}
-
-function Descent() {
-  return (
-    <section className="card overflow-hidden">
-      <div className="flex flex-col gap-1 p-5 sm:flex-row sm:items-end sm:justify-between sm:p-6">
-        <div>
-          <p className="eyebrow text-bolt">Score = depth</p>
-          <h2 className="display mt-1 text-2xl sm:text-3xl">How deep can you drop?</h2>
-        </div>
-        <p className="text-sm text-haze">Every point takes you a metre deeper through the timeline</p>
-      </div>
-      <ol className="flex overflow-x-auto px-5 pb-5 sm:px-6 sm:pb-6 [scrollbar-width:none]">
-        {STRATA.map((s, i) => (
-          <li key={s.id} className="relative min-w-[132px] flex-1 overflow-hidden first:rounded-l-xl last:rounded-r-xl"
-            style={{ background: `linear-gradient(180deg, ${s.sky[0]}, ${s.sky[1]})` }}>
-            <span aria-hidden className="absolute inset-x-0 bottom-0 h-8" style={{ background: s.ground }} />
-            <div className="relative px-3 pb-10 pt-3">
-              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/80">{s.chapter}</p>
-              <p className="font-display text-base font-extrabold uppercase italic leading-tight text-white drop-shadow">{s.name}</p>
-            </div>
-            <span className="absolute bottom-1.5 left-3 font-display text-sm font-extrabold italic text-white/90 drop-shadow">{s.infinite ? `${s.from}m → ∞` : `${s.from}m`}</span>
-            {i < STRATA.length - 1 && <span aria-hidden className="absolute right-0 top-0 h-full w-px bg-black/30" />}
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
-function RarityStrip() {
-  return (
-    <section className="card p-5 sm:p-6">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-        <h2 className="display text-2xl sm:text-3xl">Rarity pays</h2>
-        <p className="text-sm text-haze">Points depend on how many players gave the same answer</p>
-      </div>
-      <ol className="mt-4 grid grid-cols-5 gap-2">
-        {[...RARITY_TIERS].reverse().map((t) => (
-          <li key={t.id} className="overflow-hidden rounded-xl bg-ink-950/60 ring-1 ring-white/[0.06]">
-            <span className="block h-1" style={{ background: t.color }} />
-            <div className="px-1 py-3 text-center">
-              <p className="font-display text-2xl font-extrabold italic sm:text-3xl">{t.points}</p>
-              <p className="mt-0.5 text-[8.5px] font-bold uppercase tracking-tight sm:text-xs sm:tracking-wider" style={{ color: t.color }}>{t.label}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
+      );
+    default:
+      return <div className={wrap}>{meta}{head(s.name)}</div>;
+  }
 }
 
 export const shortPrompt = (p) => p.replace(/^Name (a|an) (Fortnite )?/i, '');

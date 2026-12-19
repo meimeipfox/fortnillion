@@ -152,3 +152,15 @@
 
 @keyframes strata-ember { 0%,100% { opacity: .2; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-4px); } }
 .strata-ember { animation: strata-ember 2.4s ease-in-out infinite; transform-box: fill-box; }
+
+/* world motion */
+@keyframes world-drift { from { transform: translateX(-3vw); } to { transform: translateX(3vw); } }
+@keyframes world-bob { 0%,100% { transform: translate(-50%, 0) rotate(-2deg); } 50% { transform: translate(-50%, 10px) rotate(2deg); } }
+.world-drift { animation: world-drift 18s ease-in-out infinite alternate; }
+.world-drift-rev { animation: world-drift 22s ease-in-out infinite alternate-reverse; }
+.world-drift-slow { animation: world-drift 30s ease-in-out infinite alternate; }
+.world-bob { animation: world-bob 4s ease-in-out infinite; }
+
+/* text that sits directly on the scene, no boxes */
+.on-scene { text-shadow: 0 2px 0 rgb(5 8 24 / .55), 0 8px 24px rgb(5 8 24 / .45); }
+.scrim { background: radial-gradient(60% 55% at 50% 50%, rgb(8 11 24 / .55), transparent 75%); }
