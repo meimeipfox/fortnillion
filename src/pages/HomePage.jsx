@@ -9,6 +9,7 @@ import CategoryIcon from '../components/art/CategoryIcon.jsx';
 import Countdown from '../components/Countdown.jsx';
 import AdSlot from '../components/AdSlot.jsx';
 import { Arrow, Flame } from '../components/Icons.jsx';
+import { STRATA } from '../data/strata.js';
 
 export default function HomePage() {
   const { today, history, stats } = useApp();
@@ -30,6 +31,8 @@ export default function HomePage() {
         </div>
         <CategoryGrid questions={challenge.questions} played={played} />
       </section>
+
+      <Descent />
 
       <RarityStrip />
 
@@ -128,6 +131,34 @@ function CategoryCard({ q, index, layout, played }) {
       </div>
       <span aria-hidden className="absolute inset-x-0 bottom-0 z-10 h-1 origin-left scale-x-0 transition-transform duration-300 group-hover:scale-x-100" style={{ background: meta.accent }} />
     </Link>
+  );
+}
+
+function Descent() {
+  return (
+    <section className="card overflow-hidden">
+      <div className="flex flex-col gap-1 p-5 sm:flex-row sm:items-end sm:justify-between sm:p-6">
+        <div>
+          <p className="eyebrow text-bolt">Score = depth</p>
+          <h2 className="display mt-1 text-2xl sm:text-3xl">How deep can you drop?</h2>
+        </div>
+        <p className="text-sm text-haze">Every point takes you a metre deeper through the timeline</p>
+      </div>
+      <ol className="flex overflow-x-auto px-5 pb-5 sm:px-6 sm:pb-6 [scrollbar-width:none]">
+        {STRATA.map((s, i) => (
+          <li key={s.id} className="relative min-w-[132px] flex-1 overflow-hidden first:rounded-l-xl last:rounded-r-xl"
+            style={{ background: `linear-gradient(180deg, ${s.sky[0]}, ${s.sky[1]})` }}>
+            <span aria-hidden className="absolute inset-x-0 bottom-0 h-8" style={{ background: s.ground }} />
+            <div className="relative px-3 pb-10 pt-3">
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/80">{s.chapter}</p>
+              <p className="font-display text-base font-extrabold uppercase italic leading-tight text-white drop-shadow">{s.name}</p>
+            </div>
+            <span className="absolute bottom-1.5 left-3 font-display text-sm font-extrabold italic text-white/90 drop-shadow">{s.infinite ? `${s.from}m → ∞` : `${s.from}m`}</span>
+            {i < STRATA.length - 1 && <span aria-hidden className="absolute right-0 top-0 h-full w-px bg-black/30" />}
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

@@ -149,3 +149,6 @@
 .animate-grow { animation: grow .5s cubic-bezier(.2,.8,.2,1) both; transform-origin: left; }
 @keyframes shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
 .skeleton { background: linear-gradient(90deg, #111a35 0%, #1a264b 50%, #111a35 100%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+
+@keyframes strata-ember { 0%,100% { opacity: .2; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-4px); } }
+.strata-ember { animation: strata-ember 2.4s ease-in-out infinite; transform-box: fill-box; }

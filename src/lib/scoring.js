@@ -15,7 +15,7 @@ export function scoreAnswer(count, total) {
 
 export const maxScore = (n) => n * RARITY_TIERS[0].points;
 
-export function buildShareText({ number, total, rows, url }) {
+export function buildShareText({ number, total, rows, url, depthLine }) {
   const grid = rows.map((r) => (r.skipped ? SKIPPED_EMOJI : r.tier.emoji)).join('');
-  return `Fortnillion #${number}\n${grid}  ${total.toLocaleString()} pts\n${url}`;
+  return [`Fortnillion #${number}`, `${grid}  ${total.toLocaleString()} pts`, depthLine, url].filter(Boolean).join('\n');
 }

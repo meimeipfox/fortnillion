@@ -228,7 +228,12 @@ function ProgressHeader({ questions, entries, active, resolved, number, onSelect
             <span className="text-base font-semibold normal-case not-italic text-mist">· {left} {left === 1 ? 'question' : 'questions'} left</span>
           </p>
         </div>
-        <p className="text-right text-xs text-haze">Resets in <Countdown className="font-semibold text-mist" /></p>
+        <div className="text-right">
+          <p className="inline-flex items-center gap-1.5 rounded-full bg-ink-900 px-2.5 py-1 font-display text-sm font-extrabold italic ring-1 ring-white/[0.08]">
+            <span className="text-sun">▼</span> Depth <span className="text-haze">??? m</span>
+          </p>
+          <p className="mt-1 text-[11px] text-haze">Revealed at lock-in · resets in <Countdown className="font-semibold text-mist" /></p>
+        </div>
       </div>
       <div className="grid grid-cols-7 gap-1.5" role="list" aria-label={`${resolved} of ${questions.length} answered`}>
         {questions.map((q, i) => {

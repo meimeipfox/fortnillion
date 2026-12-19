@@ -15,6 +15,8 @@ import Chest from '../components/art/Chest.jsx';
 import Modal from '../components/Modal.jsx';
 import AdSlot from '../components/AdSlot.jsx';
 import { sfx } from '../lib/sfx.js';
+import Strata from '../components/art/Strata.jsx';
+import { stratumAt } from '../data/strata.js';
 
 const STAGGER = 260;
 
@@ -30,6 +32,7 @@ export default function ResultsPage() {
   const [rank, setRank] = useState(null);
   const [reveal] = useState(Boolean(state?.reveal));
   const [detail, setDetail] = useState(null);
+  const [depth, setDepth] = useState(null);
 
   useEffect(() => {
     if (!submitted) return;
@@ -37,6 +40,9 @@ export default function ResultsPage() {
     computeResults(dayKey).then(async (r) => {
       if (!live) return;
       setResults(r);
+      const cum = r.rows.reduce((a, row) => [...a, (a.at(-1) ?? 0) + row.points], []);
+      if (state?.reveal) { setDepth(0); cum.forEach((d, i) => setTimeout(() => live && setDepth(d), 400 + (i + 1) * STAGGER)); }
+      else setDepth(r.total);
       if (state?.reveal) r.rows.forEach((row, i) => setTimeout(() => (row.skipped ? sfx.skip() : sfx.reveal(row.tier.id)), 400 + i * STAGGER));
       setRank(await getDailyRank(dayKey, r.total));
     });
@@ -58,7 +64,9 @@ export default function ResultsPage() {
   const baseDelay = reveal ? 400 : 0;
 
   const share = async () => {
+    const reached = stratumAt(results.total);
     const text = buildShareText({
+      depthLine: `▼ ${results.total}m · ${reached.chapter}: ${reached.name}`,
       number: results.number,
       total: results.total,
       rows: results.rows,
@@ -72,8 +80,25 @@ export default function ResultsPage() {
     }
   };
 
+  const stops = results.rows.reduce((a, row) => [...a, (a.at(-1) ?? 0) + row.points], []);
+  const reached = depth != null ? stratumAt(depth) : null;
+
   return (
-    <div className="space-y-5">
+    <div className="grid gap-6 lg:grid-cols-[300px_1fr] lg:items-start">
+      {!hidden && (
+        <aside className="lg:sticky lg:top-20" aria-label="Your descent">
+          <div className="mb-3 flex items-end justify-between lg:block">
+            <div>
+              <p className="eyebrow text-bolt">Your descent</p>
+              <p className="display mt-1 text-3xl">{reached ? <>{reached.chapter}<span className="text-sun">.</span></> : '…'}</p>
+              <p className="text-sm text-mist">{reached ? `${reached.name} · ${(depth ?? 0).toLocaleString()}m deep` : ''}</p>
+            </div>
+          </div>
+          <Strata depth={depth} stops={stops} bandH={88} className="lg:hidden" />
+          <Strata depth={depth} stops={stops} bandH={96} className="hidden lg:block" />
+        </aside>
+      )}
+    <div className={`space-y-5 ${hidden ? 'lg:col-span-2' : ''}`}>
       {/* Hero */}
       <section className="card relative overflow-hidden">
         <div aria-hidden className="absolute inset-x-0 top-0 h-1 bg-sun" />
@@ -122,7 +147,7 @@ export default function ResultsPage() {
 
       <section>
         <div className="mb-3 flex items-end justify-between"><h2 className="display text-3xl">Your answers</h2><span className="text-sm text-haze">Tap a card for details</span></div>
-        <ol className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <ol className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-4">
           {results.rows.map((row) => (
             <LootCard key={row.question.id} row={row} hidden={hidden} delay={reveal ? baseDelay + row.index * STAGGER : 0} animate={reveal} onOpen={() => setDetail(row)} />
           ))}
@@ -142,6 +167,7 @@ export default function ResultsPage() {
         <p className="display text-3xl">Play again tomorrow</p>
         <p className="text-mist">New prompts in <Countdown className="font-semibold text-white" />. Keep your streak alive.</p>
       </div>
+    </div>
     </div>
   );
 }
