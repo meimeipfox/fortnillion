@@ -6,11 +6,11 @@ import { getDailyRank } from '../services/leaderboard.js';
 import { COMMUNITY_IS_SIMULATED } from '../services/community.js';
 import { buildShareText, maxScore } from '../lib/scoring.js';
 import { formatDayKey, isValidDayKey } from '../lib/daily.js';
-import { HIDE_RARITY_UNTIL_DAY_END, SKIPPED_EMOJI } from '../config.js';
+import { HIDE_RARITY_UNTIL_DAY_END, SKIPPED_EMOJI, RARITY_TIERS } from '../config.js';
 import RarityBadge from '../components/RarityBadge.jsx';
 import Countdown from '../components/Countdown.jsx';
 import { Share, Flame, Lock, Trophy } from '../components/Icons.jsx';
-import CategoryIcon from '../components/art/CategoryIcon.jsx';
+import CharacterArt from '../components/CharacterArt.jsx';
 import Chest from '../components/art/Chest.jsx';
 import Modal from '../components/Modal.jsx';
 import AdSlot from '../components/AdSlot.jsx';
@@ -76,9 +76,9 @@ export default function ResultsPage() {
     <div className="space-y-5">
       {/* Hero */}
       <section className="card relative overflow-hidden">
-        <div aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-bolt via-volt to-sun" />
+        <div aria-hidden className="absolute inset-x-0 top-0 h-1 bg-sun" />
         <div className="px-5 pb-6 pt-8 text-center sm:px-8 sm:pt-10">
-          <p className="eyebrow text-bolt">Challenge #{results.number} · {formatDayKey(dayKey, { month: 'short', day: 'numeric' })}</p>
+          <p className="eyebrow text-bolt">Drop #{String(results.number).padStart(3, '0')} · {formatDayKey(dayKey, { month: 'short', day: 'numeric' })}</p>
           {hidden ? (
             <>
               <p className="display mt-4 text-6xl">Locked in</p>
@@ -87,17 +87,18 @@ export default function ResultsPage() {
             </>
           ) : (
             <>
-              <p className="display mt-3 text-[88px] leading-none text-sun sm:text-[120px]">
+              <p className="display mt-3 text-[80px] leading-none text-sun sm:text-[104px]">
                 <CountUp value={results.total} delay={reveal ? baseDelay + STAGGER * 7 : 0} />
               </p>
               <p className="mt-1 text-mist">points <span className="text-haze">/ {maxScore(7).toLocaleString()} max</span></p>
               <ShareGrid rows={results.rows} delay={reveal ? baseDelay : 0} />
+              <RarityBreakdown rows={results.rows} />
             </>
           )}
         </div>
 
         <div className="grid grid-cols-2 divide-x divide-white/[0.06] border-t border-white/[0.06] bg-ink-850 sm:grid-cols-3">
-          <Stat label="Daily rank">
+          <Stat label="Global rank">
             {rank && !hidden ? (
               <span>#{rank.rank.toLocaleString()}<span className="ml-1 text-sm font-semibold not-italic text-haze">{rank.topPct <= 50 ? `top ${rank.topPct < 1 ? rank.topPct.toFixed(1) : Math.round(rank.topPct)}%` : `of ${rank.players.toLocaleString()}`}</span></span>
             ) : <span className="text-base not-italic text-haze">{hidden ? 'At reset' : 'Coming soon'}</span>}
@@ -120,7 +121,7 @@ export default function ResultsPage() {
       )}
 
       <section>
-        <h2 className="display mb-3 text-3xl">Your loot</h2>
+        <div className="mb-3 flex items-end justify-between"><h2 className="display text-3xl">Your answers</h2><span className="text-sm text-haze">Tap a card for details</span></div>
         <ol className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {results.rows.map((row) => (
             <LootCard key={row.question.id} row={row} hidden={hidden} delay={reveal ? baseDelay + row.index * STAGGER : 0} animate={reveal} onOpen={() => setDetail(row)} />
@@ -128,7 +129,7 @@ export default function ResultsPage() {
           <li className="card flex flex-col items-center justify-center gap-1 p-4 text-center">
             <p className="eyebrow">Total</p>
             <p className="display text-5xl text-sun">{hidden ? '?' : results.total.toLocaleString()}</p>
-            <p className="text-xs text-haze">Tap a card to see how others answered</p>
+            <p className="text-xs text-haze">out of {maxScore(7).toLocaleString()}</p>
           </li>
         </ol>
       </section>
@@ -138,7 +139,7 @@ export default function ResultsPage() {
       {detail && <BreakdownModal row={detail} onClose={() => setDetail(null)} />}
 
       <div className="card flex flex-col items-center gap-2 p-6 text-center">
-        <p className="display text-3xl">Come back tomorrow</p>
+        <p className="display text-3xl">Play again tomorrow</p>
         <p className="text-mist">New prompts in <Countdown className="font-semibold text-white" />. Keep your streak alive.</p>
       </div>
     </div>
@@ -151,6 +152,23 @@ function Stat({ label, children, className = '' }) {
       <p className="eyebrow text-[11px]">{label}</p>
       <p className="mt-1 font-display text-2xl font-extrabold italic">{children}</p>
     </div>
+  );
+}
+
+function RarityBreakdown({ rows }) {
+  const counts = RARITY_TIERS.map((t) => ({ t, n: rows.filter((r) => !r.skipped && r.tier.id === t.id).length })).filter((x) => x.n);
+  const skipped = rows.filter((r) => r.skipped).length;
+  return (
+    <ul className="mt-4 flex flex-wrap justify-center gap-1.5" aria-label="Rarity breakdown">
+      {counts.map(({ t, n }) => (
+        <li key={t.id} className="chip bg-ink-950/60 ring-1 ring-white/[0.06]">
+          <span className="h-2 w-2 rotate-45 rounded-[1px]" style={{ background: t.color }} />
+          <span className="font-display text-sm font-extrabold uppercase italic" style={{ color: t.color }}>{t.label}</span>
+          <span className="text-mist">×{n}</span>
+        </li>
+      ))}
+      {skipped > 0 && <li className="chip bg-ink-950/60 text-haze ring-1 ring-white/[0.06]">Skipped ×{skipped}</li>}
+    </ul>
   );
 }
 
@@ -175,16 +193,16 @@ function LootCard({ row, hidden, delay, animate, onOpen }) {
     <li className={animate ? 'animate-open' : ''} style={animate ? { animationDelay: `${delay}ms` } : undefined}>
       <button type="button" onClick={hidden ? undefined : onOpen} disabled={hidden}
         className={`loot ${row.skipped || hidden ? 'loot-skipped' : ''} flex aspect-[3/4] w-full flex-col text-left transition-transform hover:-translate-y-1 disabled:hover:translate-y-0`} style={style}>
-        <div className="flex items-center justify-between px-3 pt-3">
+        <div className="relative z-10 flex items-center justify-between px-3 pt-3">
           <span className="font-display text-sm font-extrabold italic text-white/70">Q{row.index + 1}</span>
           {!hidden && !row.skipped && <span className="font-display text-xl font-extrabold italic leading-none">+{row.points}</span>}
         </div>
-        <div className="grid flex-1 place-items-center">
-          {hidden ? <Chest state="locked" className="w-20" /> : row.skipped ? <Chest state="skipped" className="w-20 opacity-70" /> : (
-            <CategoryIcon category={row.question.category} className="h-16 w-16 text-white drop-shadow-[0_6px_10px_rgb(0_0_0/0.35)] sm:h-20 sm:w-20" />
-          )}
+        <div className="relative flex-1">
+          {hidden ? <div className="grid h-full place-items-center"><Chest state="locked" className="w-20" /></div>
+            : row.skipped ? <div className="grid h-full place-items-center"><Chest state="skipped" className="w-20 opacity-70" /></div>
+            : <CharacterArt answerId={row.answerId} name={row.name} category={row.question.category} rarity={tier} size="fill" className="!absolute inset-0 !rounded-none !shadow-none" />}
         </div>
-        <div className="bg-ink-950/55 px-3 pb-3 pt-2 backdrop-blur-sm">
+        <div className="relative z-10 bg-ink-950/80 px-3 pb-3 pt-2">
           <p className="truncate font-display text-xl font-extrabold uppercase italic leading-tight">{row.skipped ? 'Skipped' : row.name}</p>
           <p className="flex items-center justify-between gap-2 text-xs">
             {hidden ? <span className="inline-flex items-center gap-1 text-haze"><Lock width={12} height={12} />Revealed at reset</span>

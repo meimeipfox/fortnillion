@@ -42,3 +42,11 @@ export const ALLOW_DAY_OVERRIDE = Boolean(import.meta.env?.DEV);
 export const SITE_NAME = 'Fortnillion';
 // Public contact address for the privacy page (ad networks require one). Set VITE_CONTACT_EMAIL.
 export const CONTACT_EMAIL = import.meta.env?.VITE_CONTACT_EMAIL || '';
+
+/**
+ * Autocomplete on the answer input. Suggestions only match the START of a name/alias,
+ * appear after this many characters, and are sorted alphabetically (never by popularity,
+ * which would leak rarity). Set to 0 to turn autocomplete off.
+ */
+export const AUTOCOMPLETE_MIN_CHARS = 3;
+export const AUTOCOMPLETE_MAX = 5;

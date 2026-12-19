@@ -13,14 +13,15 @@ export default function StatsPage() {
     <div className="space-y-5">
       <div>
         <p className="eyebrow text-bolt">Your stats</p>
-        <h1 className="display mt-1 text-5xl">Career</h1>
+        <h1 className="display mt-1 text-5xl">Statistics</h1>
       </div>
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Tile label="Current streak" value={stats.current} accent icon />
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <div className="col-span-2 lg:col-span-1"><Tile label="Current streak" value={stats.current} accent icon /></div>
         <Tile label="Longest streak" value={stats.longest} />
-        <Tile label="Games played" value={stats.played} />
-        <Tile label="Average score" value={stats.average.toLocaleString()} sub={stats.best ? `Best ${stats.best.toLocaleString()}` : null} />
+        <Tile label="Challenges completed" value={stats.played} />
+        <Tile label="Average score" value={stats.average.toLocaleString()} />
+        <Tile label="Personal best" value={stats.best.toLocaleString()} />
       </section>
 
       <Calendar history={history} today={today} />
@@ -45,7 +46,7 @@ export default function StatsPage() {
 
 function Tile({ label, value, sub, accent, icon }) {
   return (
-    <div className={`card p-4 sm:p-5 ${accent ? 'ring-1 ring-sun/30' : ''}`}>
+    <div className={`card h-full p-4 sm:p-5 ${accent ? 'ring-1 ring-sun/30' : ''}`}>
       <p className="eyebrow text-[11px]">{label}</p>
       <p className={`mt-2 flex items-center gap-2 font-display text-5xl font-extrabold italic leading-none ${accent ? 'text-sun' : ''}`}>
         {icon && <Flame width={30} height={30} />}{value}

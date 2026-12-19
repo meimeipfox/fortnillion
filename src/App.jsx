@@ -8,6 +8,7 @@ import ProfileModal from './components/ProfileModal.jsx';
 import HomePage from './pages/HomePage.jsx';
 import PlayPage from './pages/PlayPage.jsx';
 import AboutPage from './pages/AboutPage.jsx';
+import HowToPlayPage from './pages/HowToPlayPage.jsx';
 import AdSlot from './components/AdSlot.jsx';
 import ResultsPage from './pages/ResultsPage.jsx';
 import LeaderboardPage from './pages/LeaderboardPage.jsx';
@@ -34,11 +35,12 @@ function Shell() {
           <div className="pointer-events-auto fixed right-[max(1rem,calc(50%-48rem))] top-24 hidden w-[160px] 2xl:block"><AdSlot variant="rail" /></div>
         </>
       )}
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 pt-4 sm:px-6 sm:pt-8">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-16 pt-4 sm:px-6 sm:pt-8">
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/play" element={<PlayPage />} />
           <Route path="/about" element={<AboutPage />} />
+          <Route path="/how-to-play" element={<HowToPlayPage />} />
           <Route path="/results" element={<ResultsPage />} />
           <Route path="/results/:dayKey" element={<ResultsPage />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />

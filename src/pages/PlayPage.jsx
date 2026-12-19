@@ -3,16 +3,18 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../AppContext.jsx';
 import { getDailyChallenge } from '../lib/challenge.js';
 import { validateAnswer } from '../lib/validation.js';
-import { formatDayKey } from '../lib/daily.js';
+import { suggestAnswers } from '../lib/suggest.js';
 import { loadGame, saveGame, submitGame } from '../services/game.js';
-import { CATEGORIES } from '../data/answers.js';
+import { metaFor } from '../data/categoryMeta.js';
+import { shortPrompt } from './HomePage.jsx';
+import CharacterArt from '../components/CharacterArt.jsx';
+import CategoryIcon from '../components/art/CategoryIcon.jsx';
 import Countdown from '../components/Countdown.jsx';
 import { Arrow, Check, Skip, Flame } from '../components/Icons.jsx';
-import CategoryIcon from '../components/art/CategoryIcon.jsx';
-import Chest from '../components/art/Chest.jsx';
 import { sfx } from '../lib/sfx.js';
 
 const isResolved = (e) => e?.status === 'accepted' || e?.status === 'skipped';
+const pad = (n) => String(n).padStart(2, '0');
 
 export default function PlayPage() {
   const { today, refreshHistory, history, stats } = useApp();
@@ -23,14 +25,14 @@ export default function PlayPage() {
   const [game, setGame] = useState(() => loadGame(today));
   const [active, setActive] = useState(() => firstOpen(questions, loadGame(today).entries, -1));
   const [input, setInput] = useState('');
-  const [feedback, setFeedback] = useState(null); // {type:'ok'|'error', text}
+  const [feedback, setFeedback] = useState(null);
   const [shake, setShake] = useState(0);
   const [locking, setLocking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [hi, setHi] = useState(-1);
   const inputRef = useRef(null);
   const advanceTimer = useRef();
 
-  // new day (midnight rollover or ?day change)
   useEffect(() => {
     const g = loadGame(today);
     setGame(g);
@@ -38,7 +40,6 @@ export default function PlayPage() {
     setInput('');
     setFeedback(null);
   }, [today, questions]);
-
   useEffect(() => () => clearTimeout(advanceTimer.current), []);
 
   const entries = game.entries;
@@ -46,54 +47,51 @@ export default function PlayPage() {
   const accepted = questions.filter((q) => entries[q.id]?.status === 'accepted').length;
   const allResolved = resolved === questions.length;
   const q = active >= 0 ? questions[active] : null;
+  const showQuestion = q && (locking || entries[q.id]?.status !== 'accepted');
+
+  const used = useMemo(
+    () => (q ? questions.filter((x) => x.id !== q.id && entries[x.id]?.status === 'accepted').map((x) => entries[x.id].identity) : []),
+    [q, questions, entries],
+  );
+  const suggestions = useMemo(() => (q && !locking ? suggestAnswers(q, input, used) : []), [q, input, used, locking]);
+  useEffect(() => setHi(-1), [input]);
 
   useEffect(() => {
-    if (q && entries[q.id]?.status !== 'accepted') inputRef.current?.focus({ preventScroll: true });
+    if (showQuestion && !locking) inputRef.current?.focus({ preventScroll: true });
   }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const update = (nextEntries) => {
-    const g = { ...game, entries: nextEntries };
-    setGame(g);
-    saveGame(g);
-    return g;
-  };
+  const update = (next) => { const g = { ...game, entries: next }; setGame(g); saveGame(g); };
+  const goTo = (i) => { clearTimeout(advanceTimer.current); setLocking(false); setActive(i); setInput(''); setFeedback(null); };
 
-  const goTo = (i) => {
-    clearTimeout(advanceTimer.current);
-    setLocking(false);
-    setActive(i);
-    setInput('');
-    setFeedback(null);
-  };
-
-  const advanceFrom = (i, nextEntries) => {
-    advanceTimer.current = setTimeout(() => {
-      setLocking(false);
-      setActive(firstOpen(questions, nextEntries, i));
-      setInput('');
-      setFeedback(null);
-    }, 750);
-  };
-
-  const onSubmit = (e) => {
-    e.preventDefault();
+  const submitText = (text) => {
     if (!q || locking) return;
-    const used = questions
-      .filter((x) => x.id !== q.id && entries[x.id]?.status === 'accepted')
-      .map((x) => entries[x.id].identity);
-    const res = validateAnswer(q, input, used);
+    const res = validateAnswer(q, text, used);
     if (res.status !== 'accepted') {
       setFeedback({ type: 'error', text: res.message });
       setShake((s) => s + 1);
       sfx.error();
       return;
     }
-    const next = { ...entries, [q.id]: { status: 'accepted', answerId: res.answer.id, name: res.answer.name, identity: res.answer.identity, input } };
+    const next = { ...entries, [q.id]: { status: 'accepted', answerId: res.answer.id, name: res.answer.name, identity: res.answer.identity, input: text } };
     update(next);
-    setFeedback({ type: 'ok', text: res.answer.name });
-    sfx.accept();
+    setInput(res.answer.name);
+    setFeedback({ type: 'ok', text: res.answer.name, answerId: res.answer.id });
     setLocking(true);
-    advanceFrom(active, next);
+    sfx.accept();
+    const from = active;
+    advanceTimer.current = setTimeout(() => { setLocking(false); setActive(firstOpen(questions, next, from)); setInput(''); setFeedback(null); }, 850);
+  };
+
+  const onSubmit = (e) => {
+    e.preventDefault();
+    submitText(hi >= 0 && suggestions[hi] ? suggestions[hi].name : input);
+  };
+
+  const onKeyDown = (e) => {
+    if (!suggestions.length) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => (h + 1) % suggestions.length); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => (h <= 0 ? suggestions.length - 1 : h - 1)); }
+    else if (e.key === 'Escape') setHi(-1);
   };
 
   const onSkip = () => {
@@ -112,96 +110,104 @@ export default function PlayPage() {
     navigate('/results', { state: { reveal: true } });
   };
 
-  if (game.submittedAt) return <AlreadyPlayed challenge={challenge} score={history[today]?.score} streak={stats.current} />;
+  if (game.submittedAt) return <AlreadyPlayed number={challenge.number} score={history[today]?.score} streak={stats.current} />;
+
+  const meta = q ? metaFor(q.category) : null;
 
   return (
-    <div className="space-y-5">
-      <ChallengeHeader challenge={challenge} />
+    <div className="mx-auto max-w-4xl space-y-5">
+      <ProgressHeader questions={questions} entries={entries} active={active} resolved={resolved} number={challenge.number}
+        onSelect={(i) => entries[questions[i].id]?.status !== 'accepted' && goTo(i)} />
 
-      <Progress questions={questions} entries={entries} active={active} resolved={resolved} onSelect={(i) => entries[questions[i].id]?.status !== 'accepted' && goTo(i)} />
-
-      {q && (locking || entries[q.id]?.status !== 'accepted') ? (
-        <section key={q.id} className="card animate-rise relative overflow-hidden p-5 sm:p-8" aria-labelledby="prompt">
-          <div aria-hidden className="pointer-events-none absolute -right-4 -top-4 h-40 w-40 rotate-12 text-white opacity-[0.05] grayscale sm:h-52 sm:w-52">
-            <CategoryIcon category={q.category} className="h-full w-full" />
+      {showQuestion && (
+        <section key={q.id} aria-labelledby="prompt" className="card animate-rise grid overflow-hidden md:grid-cols-[240px_1fr]">
+          <div className="relative h-32 md:h-auto">
+            <CharacterArt answerId={feedback?.answerId ?? meta.featured} name={feedback?.text} category={q.category} size="fill" className="!absolute inset-0 !rounded-none" />
+            <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-ink-900 to-transparent to-60% md:bg-gradient-to-r md:from-transparent md:to-ink-900/70" />
+            <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-ink-950/80 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider ring-1 ring-white/10" style={{ color: meta.accent }}>
+              <CategoryIcon category={q.category} className="h-3.5 w-3.5" />{meta.title}
+            </span>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <span className="display -skew-x-6 rounded-md bg-sun px-2 py-1 text-base text-ink-950">Q{active + 1}</span>
-            <span className="eyebrow inline-flex items-center gap-1.5"><CategoryIcon category={q.category} className="h-4 w-4 text-bolt" />{CATEGORIES[q.category].label}</span>
-            {entries[q.id]?.status === 'skipped' && <span className="chip bg-white/[0.06] text-haze">Skipped earlier</span>}
-          </div>
+          <div className="p-5 sm:p-8">
+            <p className="eyebrow">Question {pad(active + 1)} <span className="text-haze/60">/ {pad(questions.length)}</span></p>
+            <h1 id="prompt" className="display mt-2 text-[38px] sm:text-[54px]">{q.prompt}</h1>
+            <p className="mt-2 text-mist">{q.hint}</p>
+            {entries[q.id]?.status === 'skipped' && <p className="mt-2 text-xs font-semibold text-haze">You skipped this earlier.</p>}
 
-          <h1 id="prompt" className="display mt-4 text-[40px] text-white sm:text-6xl">{q.prompt}</h1>
-          <p className="mt-2 text-mist">{q.hint}</p>
-
-          <form onSubmit={onSubmit} className="mt-6 sm:mt-8">
-            <div key={shake} className={`flex gap-2 ${shake ? 'animate-shake' : ''}`}>
-              <label htmlFor="answer" className="sr-only">Your answer</label>
-              <input
-                id="answer"
-                ref={inputRef}
-                value={input}
-                disabled={locking}
-                onChange={(e) => { setInput(e.target.value); if (feedback?.type === 'error') setFeedback(null); }}
-                placeholder="Type your answer…"
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="off"
-                spellCheck={false}
-                enterKeyHint="go"
-                maxLength={60}
-                aria-invalid={feedback?.type === 'error'}
-                aria-describedby="feedback"
-                className={`h-14 min-w-0 flex-1 rounded-xl border-2 bg-ink-950/70 px-4 text-lg font-semibold text-white placeholder:text-haze/70 outline-none transition-colors sm:h-16 sm:text-xl
-                  ${feedback?.type === 'error' ? 'border-bad/80' : feedback?.type === 'ok' ? 'border-good' : 'border-white/10 focus:border-bolt'}`}
-              />
-              <button type="submit" disabled={!input.trim() || locking} aria-label="Submit answer"
-                className="btn btn-primary h-14 shrink-0 px-5 sm:h-16 sm:px-7">
-                <span className="hidden sm:inline">Lock in</span><Arrow />
-              </button>
-            </div>
-
-            <div id="feedback" aria-live="polite" className="mt-3 min-h-6 text-[15px] font-semibold">
-              {feedback?.type === 'error' && <span className="text-bad">{feedback.text}</span>}
-              {feedback?.type === 'ok' && (
-                <span className="animate-pop inline-flex items-center gap-2 text-good"><Check width={18} height={18} />Locked in: {feedback.text}</span>
+            <form onSubmit={onSubmit} className="relative mt-6" autoComplete="off">
+              <div key={shake} className={`relative ${shake ? 'animate-shake' : ''}`}>
+                <label htmlFor="answer" className="sr-only">Your answer</label>
+                <input
+                  id="answer" ref={inputRef} value={input} disabled={locking}
+                  onChange={(e) => { setInput(e.target.value); if (feedback?.type === 'error') setFeedback(null); }}
+                  onKeyDown={onKeyDown}
+                  placeholder="Enter your answer…"
+                  autoCorrect="off" autoCapitalize="off" spellCheck={false} enterKeyHint="go" maxLength={60}
+                  role="combobox" aria-expanded={suggestions.length > 0} aria-controls="suggestions" aria-autocomplete="list"
+                  aria-activedescendant={hi >= 0 ? `sug-${hi}` : undefined}
+                  aria-invalid={feedback?.type === 'error'} aria-describedby="feedback"
+                  className={`h-14 w-full rounded-xl border-2 bg-ink-950 px-4 text-lg font-semibold text-white outline-none transition-colors placeholder:text-haze/70 sm:h-16 sm:text-xl
+                    ${feedback?.type === 'error' ? 'border-bad/80' : feedback?.type === 'ok' ? 'border-good' : 'border-ink-700 focus:border-bolt'}`}
+                />
+              {suggestions.length > 0 && (
+                <ul id="suggestions" role="listbox" className="animate-rise absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-xl border border-white/10 bg-ink-800 shadow-2xl">
+                  {suggestions.map((s, i) => (
+                    <li key={s.id} id={`sug-${i}`} role="option" aria-selected={i === hi}>
+                      <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => submitText(s.name)} onMouseEnter={() => setHi(i)}
+                        className={`flex w-full items-center gap-3 px-3 py-2 text-left transition-colors ${i === hi ? 'bg-white/[0.08]' : ''}`}>
+                        <CharacterArt answerId={s.id} name={s.name} category={q.category} size="xs" />
+                        <span className="font-semibold">{s.name}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               )}
-            </div>
-          </form>
+              </div>
 
-          <div className="mt-4 flex items-center justify-between gap-4 border-t border-white/[0.06] pt-4">
-            <button type="button" onClick={onSkip} disabled={locking} className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-sm font-semibold text-haze transition-colors hover:text-white disabled:opacity-40">
-              <Skip width={16} height={16} />Skip for now
-            </button>
-            <span className="text-right text-xs text-haze">One answer each · rarity revealed at the end</span>
+
+              <div id="feedback" aria-live="polite" className="mt-3 min-h-6 text-[15px] font-semibold">
+                {feedback?.type === 'error' && <span className="text-bad">{feedback.text}</span>}
+                {feedback?.type === 'ok' && <span className="animate-pop inline-flex items-center gap-2 text-good"><Check width={18} height={18} />Locked in: {feedback.text}</span>}
+              </div>
+
+              <div className="mt-3 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <button type="button" onClick={onSkip} disabled={locking}
+                  className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-haze transition-colors hover:bg-white/[0.05] hover:text-white disabled:opacity-40">
+                  <Skip width={16} height={16} />Skip question
+                </button>
+                <button type="submit" disabled={!input.trim() || locking} className="btn btn-primary h-14 px-8 text-xl">
+                  Submit answer <Arrow />
+                </button>
+              </div>
+            </form>
           </div>
         </section>
-      ) : null}
+      )}
 
       {allResolved && !locking && (
         <section className="card animate-rise overflow-hidden">
-          <div className="bg-gradient-to-r from-bolt-deep to-volt p-6 sm:p-8">
-            <p className="eyebrow text-white/70">All 7 done</p>
-            <h2 className="display mt-1 text-5xl">Ready to reveal?</h2>
-            <p className="mt-2 max-w-md text-white/80">
-              {accepted === 7 ? 'Every answer is in. Lock in to see how rare your picks were.' : `${7 - accepted} skipped ${7 - accepted === 1 ? 'question scores' : 'questions score'} 0. You can still go back and answer before you lock in.`}
-            </p>
-          </div>
-          <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-            <span className="text-sm text-mist">Locking in is final for today.</span>
-            <button type="button" className="btn btn-primary h-14 px-8 text-xl" onClick={onLockIn} disabled={submitting}>
-              {submitting ? 'Revealing…' : <>Lock in &amp; reveal <Arrow /></>}
+          <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+            <div>
+              <p className="eyebrow text-sun">All {questions.length} answered</p>
+              <h2 className="display mt-1 text-4xl sm:text-5xl">Ready to open your loot?</h2>
+              <p className="mt-2 max-w-md text-mist">
+                {accepted === questions.length ? 'Lock in to reveal how rare your picks were.'
+                  : `${questions.length - accepted} skipped ${questions.length - accepted === 1 ? 'question scores' : 'questions score'} 0. Tap it below to go back.`}
+              </p>
+            </div>
+            <button type="button" className="btn btn-primary h-16 shrink-0 px-9 text-2xl" onClick={onLockIn} disabled={submitting}>
+              {submitting ? 'Opening…' : <>Lock in <Arrow /></>}
             </button>
           </div>
         </section>
       )}
 
+      <RemainingList questions={questions} entries={entries} active={active} onSelect={(i) => entries[questions[i].id]?.status !== 'accepted' && goTo(i)} />
     </div>
   );
 }
 
-/** Next unresolved question after `from`, wrapping; -1 if none. */
 function firstOpen(questions, entries, from) {
   for (let k = 1; k <= questions.length; k++) {
     const i = (from + k + questions.length) % questions.length;
@@ -210,37 +216,28 @@ function firstOpen(questions, entries, from) {
   return -1;
 }
 
-function ChallengeHeader({ challenge }) {
-  return (
-    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-      <div>
-        <p className="eyebrow text-bolt">Daily challenge #{challenge.number}</p>
-        <p className="mt-1 text-lg font-semibold text-white">{formatDayKey(challenge.dayKey)}</p>
-      </div>
-      <p className="text-sm text-haze">
-        Next challenge in <Countdown className="font-semibold text-mist" />
-      </p>
-    </div>
-  );
-}
-
-function Progress({ questions, entries, active, resolved, onSelect }) {
+function ProgressHeader({ questions, entries, active, resolved, number, onSelect }) {
+  const left = questions.length - resolved;
   return (
     <div>
-      <div className="mb-2 flex items-center justify-between">
-        <span className="eyebrow">Your chests</span>
-        <span className="font-display text-lg font-extrabold italic"><span className="text-sun">{resolved}</span><span className="text-haze"> / {questions.length}</span></span>
+      <div className="mb-3 flex items-end justify-between gap-4">
+        <div>
+          <p className="eyebrow text-bolt">Drop #{String(number).padStart(3, '0')}</p>
+          <p className="mt-0.5 font-display text-2xl font-extrabold uppercase italic">
+            {resolved}<span className="text-haze">/{questions.length}</span>{' '}
+            <span className="text-base font-semibold normal-case not-italic text-mist">· {left} {left === 1 ? 'question' : 'questions'} left</span>
+          </p>
+        </div>
+        <p className="text-right text-xs text-haze">Resets in <Countdown className="font-semibold text-mist" /></p>
       </div>
-      <div className="grid grid-cols-7 gap-1.5 sm:gap-3" role="list" aria-label={`${resolved} of ${questions.length} answered`}>
+      <div className="grid grid-cols-7 gap-1.5" role="list" aria-label={`${resolved} of ${questions.length} answered`}>
         {questions.map((q, i) => {
           const st = entries[q.id]?.status;
-          const state = st === 'accepted' ? 'locked' : st === 'skipped' ? 'skipped' : 'empty';
           return (
             <button key={q.id} type="button" role="listitem" onClick={() => onSelect(i)} disabled={st === 'accepted'}
               aria-label={`Question ${i + 1}: ${st === 'accepted' ? entries[q.id].name : st ?? 'open'}`}
-              title={st === 'accepted' ? entries[q.id].name : q.prompt}
-              className={`rounded-xl p-1 transition-transform ${i === active ? 'bg-bolt/15 ring-2 ring-bolt' : ''} ${st !== 'accepted' ? 'hover:-translate-y-0.5' : ''} ${st === 'accepted' ? 'animate-pop' : ''}`}>
-              <Chest state={state} className="mx-auto w-full max-w-14" />
+              className={`relative h-2 overflow-hidden rounded-full bg-ink-800 ${i === active ? 'ring-2 ring-bolt/70 ring-offset-2 ring-offset-ink-950' : ''}`}>
+              {st && <span className={`animate-grow absolute inset-0 ${st === 'accepted' ? 'bg-sun' : 'bg-ink-600'}`} />}
             </button>
           );
         })}
@@ -249,30 +246,48 @@ function Progress({ questions, entries, active, resolved, onSelect }) {
   );
 }
 
-function AlreadyPlayed({ challenge, score, streak }) {
+function RemainingList({ questions, entries, active, onSelect }) {
   return (
-    <div className="space-y-5">
-      <ChallengeHeader challenge={challenge} />
-      <section className="card animate-rise overflow-hidden text-center">
-        <div className="px-6 py-10 sm:py-14">
-          <p className="eyebrow">You've played today</p>
-          <p className="display mt-3 text-7xl text-sun sm:text-8xl">{(score ?? 0).toLocaleString()}</p>
-          <p className="mt-1 text-mist">points</p>
-          {streak > 0 && (
-            <p className="mt-5 inline-flex items-center gap-2 rounded-full bg-sun/10 px-4 py-2 font-semibold text-sun">
-              <Flame width={18} height={18} />{streak}-day streak
-            </p>
-          )}
-          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Link to="/results" className="btn btn-primary h-14 px-8">See results <Arrow /></Link>
-            <Link to="/leaderboard" className="btn btn-ghost h-14 px-8">Leaderboard</Link>
-          </div>
+    <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+      {questions.map((q, i) => {
+        const e = entries[q.id];
+        const meta = metaFor(q.category);
+        const clickable = e?.status !== 'accepted';
+        return (
+          <li key={q.id}>
+            <button type="button" disabled={!clickable} onClick={() => onSelect(i)}
+              aria-label={`Question ${i + 1}: ${e?.status === 'accepted' ? e.name : e?.status ?? 'open'}`}
+              className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left ring-1 transition-colors
+                ${i === active ? 'bg-ink-800 ring-bolt/50' : 'bg-ink-900 ring-white/[0.05]'} ${clickable ? 'hover:ring-white/20' : ''}`}>
+              <CategoryIcon category={q.category} className="h-5 w-5 shrink-0" style={{ color: e?.status === 'accepted' ? '#ffd34e' : meta.accent, opacity: e?.status === 'skipped' ? 0.4 : 1 }} />
+              <span className="min-w-0">
+                <span className="block truncate text-[11px] text-haze">{pad(i + 1)} · {shortPrompt(q.prompt)}</span>
+                <span className={`block truncate text-sm font-semibold ${e?.status === 'accepted' ? 'text-white' : 'text-haze/70'}`}>
+                  {e?.status === 'accepted' ? e.name : e?.status === 'skipped' ? 'Skipped' : i === active ? 'Now' : 'Open'}
+                </span>
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function AlreadyPlayed({ number, score, streak }) {
+  return (
+    <section className="card animate-rise mx-auto max-w-xl overflow-hidden text-center">
+      <div className="px-6 py-10">
+        <p className="eyebrow">Drop #{String(number).padStart(3, '0')} complete</p>
+        <p className="display mt-3 text-7xl text-sun">{(score ?? 0).toLocaleString()}</p>
+        <p className="text-mist">points</p>
+        {streak > 0 && <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-sun/10 px-4 py-1.5 text-sm font-semibold text-sun"><Flame width={16} height={16} />{streak}-day streak</p>}
+        <div className="mt-7 flex flex-col justify-center gap-2 sm:flex-row">
+          <Link to="/results" className="btn btn-primary h-14 px-8">View results <Arrow /></Link>
+          <Link to="/leaderboard" className="btn btn-ghost h-14 px-8">Leaderboard</Link>
         </div>
-        <div className="border-t border-white/[0.06] bg-ink-850 px-6 py-5">
-          <p className="eyebrow">Next challenge in</p>
-          <Countdown className="display mt-1 block text-4xl" />
-        </div>
-      </section>
-    </div>
+      </div>
+      <div className="border-t border-white/[0.06] bg-ink-950/50 px-6 py-4 text-sm text-mist">Next drop in <Countdown className="font-semibold text-white" /></div>
+    </section>
   );
 }

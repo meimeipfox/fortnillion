@@ -90,3 +90,14 @@ test('simulation spread looks sane', () => {
     assert.ok(pcts[0] > 8 && pcts[0] < 45);
   }
 });
+
+import { suggestAnswers } from './suggest.js';
+test('autocomplete: prefix only, min chars, alphabetical, excludes used', () => {
+  assert.deepEqual(suggestAnswers(q('skin'), 'pe'), []);
+  const s = suggestAnswers(q('skin'), 'pee').map((a) => a.name);
+  assert.ok(s.includes('Peely'));
+  const names = suggestAnswers(q('poi'), 'til').map((a) => a.name);
+  assert.deepEqual(names, [...names].sort());
+  assert.ok(!suggestAnswers(q('skin'), 'pee', ['peely']).some((a) => a.name === 'Peely'));
+  assert.ok(suggestAnswers(q('poi'), 'towers').some((a) => a.name === 'Tilted Towers'), 'word-start match');
+});

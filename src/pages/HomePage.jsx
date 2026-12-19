@@ -3,101 +3,154 @@ import { useApp } from '../AppContext.jsx';
 import { getDailyChallenge } from '../lib/challenge.js';
 import { formatDayKey } from '../lib/daily.js';
 import { RARITY_TIERS } from '../config.js';
-import IslandScene from '../components/art/IslandScene.jsx';
+import { metaFor } from '../data/categoryMeta.js';
+import CharacterArt from '../components/CharacterArt.jsx';
 import CategoryIcon from '../components/art/CategoryIcon.jsx';
 import Countdown from '../components/Countdown.jsx';
 import AdSlot from '../components/AdSlot.jsx';
 import { Arrow, Flame } from '../components/Icons.jsx';
 
 export default function HomePage() {
-  const { today, history, stats, setModal } = useApp();
+  const { today, history, stats } = useApp();
   const challenge = getDailyChallenge(today);
   const played = history[today]?.completed;
+  const score = history[today]?.score;
 
   return (
-    <div className="space-y-10">
-      {/* Hero: full-bleed art */}
-      <section className="relative -mx-4 -mt-4 overflow-hidden bg-[#081040] sm:-mx-6 sm:-mt-8 sm:rounded-b-[2rem] lg:mx-[calc(50%-50vw+1.5rem)] lg:rounded-[2rem]">
-        <IslandScene className="absolute inset-x-0 bottom-0 h-[330px] w-full sm:inset-0 sm:h-full" />
-        <div className="relative flex flex-col items-center justify-start px-5 pb-[300px] pt-10 sm:min-h-[680px] sm:pb-10 text-center sm:min-h-[680px] sm:pt-14">
-          <p className="chip mb-4 bg-ink-950/60 px-3 py-1.5 text-[13px] text-mist ring-1 ring-white/10 backdrop-blur">
-            Drop #{challenge.number} · {formatDayKey(today, { weekday: 'short', month: 'short', day: 'numeric' })}
-          </p>
-          <h1 className="display text-[64px] drop-shadow-[0_6px_0_rgb(5_8_24/0.6)] sm:text-[92px]">
-            Name it.<br className="lg:hidden" /> <span className="text-sun">Rarer wins.</span>
-          </h1>
-          <p className="mt-4 max-w-md text-lg font-medium text-white/90 drop-shadow">
-            7 Fortnite prompts a day. Answers that nobody else thinks of earn the best loot.
-          </p>
-          <div className="mt-7 flex flex-col items-center gap-3 sm:flex-row">
-            {played ? (
-              <Link to="/results" className="btn btn-primary h-16 px-10 text-2xl">See my loot <Arrow /></Link>
-            ) : (
-              <Link to="/play" className="btn btn-primary h-16 px-10 text-2xl">Start today's drop <Arrow /></Link>
-            )}
-            <button type="button" onClick={() => setModal('help')} className="btn btn-ghost h-16 px-8 backdrop-blur">How to play</button>
+    <div className="space-y-8 sm:space-y-10">
+      <DropHeader number={challenge.number} today={today} played={played} score={score} streak={stats.current} />
+
+      <section aria-labelledby="pool">
+        <div className="mb-4 flex items-end justify-between gap-4">
+          <div>
+            <p className="eyebrow text-bolt">Today's categories</p>
+            <h2 id="pool" className="display mt-1 text-3xl sm:text-4xl">The loot pool</h2>
           </div>
-          <p className="mt-5 text-sm text-white/75">
-            Next drop in <Countdown className="font-bold text-white" />
-            {stats.current > 0 && <span className="ml-3 inline-flex items-center gap-1 font-bold text-sun"><Flame width={14} height={14} />{stats.current}-day streak</span>}
-          </p>
+          <p className="hidden text-sm text-haze sm:block">Prompts unlock when you drop in</p>
         </div>
+        <CategoryGrid questions={challenge.questions} played={played} />
       </section>
 
-      {/* Today's categories (prompts stay hidden until you play) */}
-      <section>
-        <div className="mb-4 flex items-end justify-between">
-          <h2 className="display text-3xl sm:text-4xl">Today's loot pool</h2>
-          <span className="text-sm text-haze">7 categories</span>
-        </div>
-        <div className="grid grid-cols-4 gap-2 sm:grid-cols-7 sm:gap-3">
-          {challenge.questions.map((q, i) => (
-            <div key={q.id} className={`card flex flex-col items-center gap-2 px-2 py-4 text-center ${i >= 4 ? 'max-sm:hidden' : ''}`}>
-              <CategoryIcon category={q.category} className="h-9 w-9 text-bolt" />
-              <span className="font-display text-sm font-bold uppercase italic leading-tight text-mist">{label(q)}</span>
-            </div>
-          ))}
-          <div className="card flex flex-col items-center justify-center px-2 py-4 text-center sm:hidden">
-            <span className="display text-2xl text-sun">+3</span>
-            <span className="text-xs text-haze">more</span>
-          </div>
-        </div>
-      </section>
-
-      {/* How it works */}
-      <section className="grid gap-3 sm:grid-cols-3">
-        {[
-          ['Drop in', 'Get 7 prompts like "Name a Fortnite vehicle". Same prompts for everyone, every day.'],
-          ['Think rare', 'Type one answer each. The fewer players who say it, the more it\'s worth.'],
-          ['Open your loot', 'Every answer opens a chest. Common, Rare, Epic or Legendary?'],
-        ].map(([t, d], i) => (
-          <div key={t} className="card p-5">
-            <span className="display grid h-9 w-9 -skew-x-6 place-items-center rounded-md bg-bolt-deep text-lg">{i + 1}</span>
-            <h3 className="display mt-3 text-2xl">{t}</h3>
-            <p className="mt-1 text-sm leading-relaxed text-mist">{d}</p>
-          </div>
-        ))}
-      </section>
+      <RarityStrip />
 
       <AdSlot />
-
-      {/* Rarity ladder */}
-      <section className="card overflow-hidden">
-        <div className="p-5 sm:p-6">
-          <h2 className="display text-3xl">Loot rarity</h2>
-          <p className="mt-1 text-sm text-mist">Based on the share of players who gave the same answer today.</p>
-        </div>
-        <div className="grid grid-cols-5 gap-1.5 px-5 pb-5 sm:gap-3 sm:px-6 sm:pb-6">
-          {[...RARITY_TIERS].reverse().map((t) => (
-            <div key={t.id} className="loot flex flex-col items-center px-1 pb-3 pt-5 text-center" style={{ '--c': t.color }}>
-              <span className="display text-2xl sm:text-4xl">{t.points}</span>
-              <span className="mt-1 font-display text-[10px] font-extrabold uppercase italic tracking-wider sm:text-sm" style={{ color: t.color }}>{t.label}</span>
-            </div>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }
 
-const label = (q) => q.prompt.replace(/^Name (a|an) (Fortnite )?/i, '');
+function DropHeader({ number, today, played, score, streak }) {
+  return (
+    <section className="card relative overflow-hidden">
+      <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-sun" />
+      <div className="grid gap-6 p-5 sm:p-7 md:grid-cols-[1fr_auto] md:items-center">
+        <div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <span className="display -skew-x-6 rounded bg-sun px-2 py-0.5 text-base text-ink-950">Drop #{String(number).padStart(3, '0')}</span>
+            <span className="font-semibold text-mist">{formatDayKey(today)}</span>
+          </div>
+          <h1 className="display mt-3 text-[44px] sm:text-6xl">The Daily Drop</h1>
+          <p className="mt-2 max-w-lg text-mist">7 challenges. Thousands of possible answers. Only the rarest survive.</p>
+        </div>
+
+        <div className="flex flex-col gap-4 md:items-end">
+          <div className="grid grid-cols-2 gap-2 md:w-72">
+            <Mini label="Streak" value={<span className="inline-flex items-center gap-1.5"><Flame width={16} height={16} className={streak ? 'text-sun' : 'text-haze'} />{streak}</span>} />
+            <Mini label="Next drop" value={<Countdown />} />
+          </div>
+          {played ? (
+            <Link to="/results" className="btn btn-blue h-14 w-full text-xl md:w-72">Score {score?.toLocaleString()} · View <Arrow /></Link>
+          ) : (
+            <Link to="/play" className="btn btn-primary h-14 w-full text-xl md:w-72">Play today <Arrow /></Link>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Mini({ label, value }) {
+  return (
+    <div className="rounded-xl bg-ink-950/60 px-3 py-2.5 ring-1 ring-white/[0.06]">
+      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-haze">{label}</p>
+      <p className="mt-0.5 font-display text-2xl font-extrabold italic tabular-nums leading-none">{value}</p>
+    </div>
+  );
+}
+
+/**
+ * Collectible-style grid. Card 1 is the featured card (2×2 on desktop),
+ * the rest alternate between portrait and wide compositions.
+ */
+function CategoryGrid({ questions, played }) {
+  return (
+    <ol className="grid auto-rows-[170px] grid-cols-2 gap-3 sm:auto-rows-[180px] lg:grid-cols-4">
+      {questions.map((q, i) => {
+        const layout = i === 0 ? 'featured' : i === 3 || i === 6 ? 'wide' : 'tall';
+        const span = layout === 'featured' ? 'col-span-2 row-span-2' : layout === 'wide' ? 'col-span-2' : 'row-span-1';
+        return (
+          <li key={q.id} className={span}>
+            <CategoryCard q={q} index={i} layout={layout} played={played} />
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function CategoryCard({ q, index, layout, played }) {
+  const meta = metaFor(q.category);
+  const title = shortPrompt(q.prompt);
+  const featured = layout === 'featured';
+  const wide = layout === 'wide';
+  return (
+    <Link to={played ? '/results' : '/play'} className="lift group relative flex h-full overflow-hidden rounded-2xl border border-white/[0.06] bg-ink-900">
+      <CharacterArt
+        answerId={meta.featured}
+        category={q.category}
+        size="fill"
+        align={wide ? 'center' : 'top'}
+        className={`!absolute ${wide ? 'inset-y-0 right-0 !w-1/2' : 'inset-0'}`}
+      />
+      <span aria-hidden className={`absolute inset-0 ${wide ? 'bg-gradient-to-r from-ink-900 from-45% to-transparent' : 'bg-gradient-to-t from-ink-950 via-ink-950/30 to-transparent'}`} />
+
+      <div className={`relative z-10 flex w-full flex-col justify-between p-4 ${featured ? 'sm:p-6' : ''}`}>
+        <div className="flex items-center justify-between">
+          <span className="font-display text-sm font-extrabold italic text-white/60">{String(index + 1).padStart(2, '0')}</span>
+          <span className="grid h-7 w-7 place-items-center rounded-lg bg-ink-950/70 ring-1 ring-white/10">
+            <CategoryIcon category={q.category} className="h-4 w-4" style={{ color: meta.accent }} />
+          </span>
+        </div>
+        <div className={wide ? 'max-w-[55%]' : ''}>
+          {meta.title.toLowerCase() !== title.toLowerCase() && <p className="text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: meta.accent }}>{meta.title}</p>}
+          <h3 className={`display mt-1 ${featured ? 'text-4xl sm:text-5xl' : 'text-2xl'}`}>{title}</h3>
+          {featured && <p className="mt-2 max-w-xs text-sm text-mist">{q.hint}</p>}
+        </div>
+      </div>
+      <span aria-hidden className="absolute inset-x-0 bottom-0 z-10 h-1 origin-left scale-x-0 transition-transform duration-300 group-hover:scale-x-100" style={{ background: meta.accent }} />
+    </Link>
+  );
+}
+
+function RarityStrip() {
+  return (
+    <section className="card p-5 sm:p-6">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+        <h2 className="display text-2xl sm:text-3xl">Rarity pays</h2>
+        <p className="text-sm text-haze">Points depend on how many players gave the same answer</p>
+      </div>
+      <ol className="mt-4 grid grid-cols-5 gap-2">
+        {[...RARITY_TIERS].reverse().map((t) => (
+          <li key={t.id} className="overflow-hidden rounded-xl bg-ink-950/60 ring-1 ring-white/[0.06]">
+            <span className="block h-1" style={{ background: t.color }} />
+            <div className="px-1 py-3 text-center">
+              <p className="font-display text-2xl font-extrabold italic sm:text-3xl">{t.points}</p>
+              <p className="mt-0.5 text-[8.5px] font-bold uppercase tracking-tight sm:text-xs sm:tracking-wider" style={{ color: t.color }}>{t.label}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+export const shortPrompt = (p) => p.replace(/^Name (a|an) (Fortnite )?/i, '');

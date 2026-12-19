@@ -4,20 +4,22 @@
   --font-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
 
-  --color-ink-950: #050818;
-  --color-ink-900: #0a1030;
-  --color-ink-850: #0e1538;
-  --color-ink-800: #131c48;
-  --color-ink-700: #1c275c;
-  --color-ink-600: #2a3778;
-  --color-mist: #a9b4d8;
-  --color-haze: #6f7bab;
+  /* surfaces */
+  --color-ink-950: #080b18; /* page */
+  --color-ink-900: #111a35; /* card */
+  --color-ink-850: #15204180;
+  --color-ink-800: #1a264b; /* raised */
+  --color-ink-700: #22305c;
+  --color-ink-600: #2c3b6e;
+  --color-mist: #b3bdd9; /* secondary text */
+  --color-haze: #7783a8; /* muted text */
 
-  --color-bolt: #33b8ff; /* electric blue */
-  --color-bolt-deep: #1677ff;
-  --color-volt: #8b5cff; /* purple */
-  --color-sun: #ffd23f; /* yellow */
-  --color-sun-deep: #f5b301;
+  /* accents */
+  --color-bolt: #36bfff;
+  --color-bolt-deep: #1d8fe6;
+  --color-volt: #9165ff;
+  --color-sun: #ffd34e;
+  --color-sun-deep: #f0b400;
   --color-good: #4ade80;
   --color-bad: #ff5d73;
 
@@ -53,10 +55,7 @@
   }
   body {
     @apply font-sans text-white antialiased min-h-dvh;
-    background:
-      radial-gradient(1100px 520px at 50% -180px, rgb(22 119 255 / 0.28), transparent 70%),
-      radial-gradient(700px 400px at 100% 0, rgb(139 92 255 / 0.12), transparent 70%),
-      var(--color-ink-950);
+    background: radial-gradient(900px 380px at 50% -160px, rgb(54 191 255 / 0.10), transparent 70%), var(--color-ink-950);
     background-attachment: fixed;
   }
   ::selection {
@@ -77,8 +76,11 @@
     @apply font-display text-[13px] font-bold uppercase tracking-[0.14em] text-haze;
   }
   .card {
-    @apply rounded-2xl border border-white/[0.07] bg-ink-900;
-    box-shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 18px 40px -20px rgb(0 0 0 / 0.7);
+    @apply rounded-2xl border border-white/[0.06] bg-ink-900;
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 12px 32px -18px rgb(0 0 0 / 0.8);
+  }
+  .lift {
+    @apply transition-[transform,box-shadow,border-color] duration-200 ease-out hover:-translate-y-1 hover:border-white/15;
   }
   /* Angled "gaming" button */
   .btn {
@@ -102,24 +104,6 @@
   }
 }
 
-/* ---------- illustration motion ---------- */
-@keyframes art-float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
-@keyframes art-glide { 0% { transform: translate(-30px,-10px) rotate(-3deg) } 50% { transform: translate(30px,14px) rotate(3deg) } 100% { transform: translate(-30px,-10px) rotate(-3deg) } }
-@keyframes art-drift { from { transform: translateX(-30px) } to { transform: translateX(30px) } }
-@keyframes art-twinkle { 0%,100% { opacity: .25 } 50% { opacity: 1 } }
-@keyframes art-storm { 0%,100% { transform: translateX(0) } 50% { transform: translateX(-24px) } }
-@keyframes art-bolt { 0%,86%,100% { opacity: 0 } 88%,92% { opacity: 1 } 90% { opacity: .3 } }
-@keyframes art-chest { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-3px) } }
-.art-float { animation: art-float 7s ease-in-out infinite; }
-.art-glide { animation: art-glide 11s ease-in-out infinite; transform-box: fill-box; }
-.art-drift { animation: art-drift 14s ease-in-out infinite alternate; }
-.art-drift-slow { animation: art-drift 22s ease-in-out infinite alternate; }
-.art-twinkle { animation: art-twinkle 2.6s ease-in-out infinite; }
-.art-storm { animation: art-storm 9s ease-in-out infinite; }
-.art-bolt { animation: art-bolt 5s linear infinite; }
-.art-bolt-2 { animation-delay: 2.3s; }
-.art-chest { animation: art-chest 2.4s ease-in-out infinite; }
-
 /* ---------- loot cards (rarity backdrop: glow + rays) ---------- */
 .loot {
   --c: #a7b0c8;
@@ -128,19 +112,17 @@
   overflow: hidden;
   border-radius: 1rem;
   background:
-    radial-gradient(120% 80% at 50% 30%, color-mix(in srgb, var(--c) 55%, transparent), transparent 62%),
-    linear-gradient(180deg, color-mix(in srgb, var(--c) 42%, #0a1030) 0%, #0a1030 92%);
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 55%, transparent), 0 18px 36px -18px color-mix(in srgb, var(--c) 60%, #000);
+    radial-gradient(90% 70% at 50% 35%, color-mix(in srgb, var(--c) 38%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--c) 30%, #111a35) 0%, #0d1530 100%);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 45%, transparent);
 }
 .loot::before {
   content: '';
   position: absolute;
-  inset: -40%;
+  inset: 0;
   z-index: -1;
-  background: repeating-conic-gradient(from 0deg at 50% 42%, rgb(255 255 255 / 0.09) 0deg 7deg, transparent 7deg 20deg);
-  animation: loot-spin 40s linear infinite;
+  background: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.045) 0 2px, transparent 2px 14px);
 }
-@keyframes loot-spin { to { transform: rotate(360deg); } }
 .loot-skipped { --c: #2a3778; }
 .loot-skipped::before { display: none; }
 
@@ -161,3 +143,9 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* progress fill */
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.animate-grow { animation: grow .5s cubic-bezier(.2,.8,.2,1) both; transform-origin: left; }
+@keyframes shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+.skeleton { background: linear-gradient(90deg, #111a35 0%, #1a264b 50%, #111a35 100%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
