@@ -13,10 +13,11 @@ npm test         # core logic tests
 npm run build    # production build → dist/
 ```
 
-## Deploy (Cloudflare Pages)
+## Deploy (Cloudflare Workers)
 
-Framework preset **React (Vite)** · build command `npm run build` · output `dist`.
-`public/_redirects` makes deep links like `/leaderboard` work.
+Connected via Cloudflare's Git integration; deploy command `npx wrangler deploy`.
+`wrangler.jsonc` runs `npm run build`, serves `dist/`, and falls back to `index.html`
+so deep links like `/leaderboard` work.
 
 ## Architecture
 
